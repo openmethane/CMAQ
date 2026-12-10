@@ -180,6 +180,8 @@ ARG DEBIAN_FRONTEND=noninteractive
 RUN --mount=type=bind,from=package,source=/out,target=/debs <<EOT
 apt-get update -qy
 apt-get install -qyy -o APT::Install-Recommends=false /debs/openmethane-cmaq_*.deb
+# ncdump, for the tests to read MCIP's output
+apt-get install -qyy -o APT::Install-Recommends=false netcdf-bin
 apt-get clean
 rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
 EOT

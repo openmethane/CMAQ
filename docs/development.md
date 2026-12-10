@@ -72,8 +72,9 @@ to give the evidence that the outputs don't change, not just say so. If you
 can't write that sentence, choose "needed".
 
 The tests in this repository check that MCIP, ICON and BCON run and write a
-non-empty file. They don't check the values in it, so "tests pass" isn't
-evidence that outputs are unchanged.
+non-empty file. Apart from MCIP's land use for the USGS-with-lakes fixture,
+they don't check the values in it, so "tests pass" isn't evidence that outputs
+are unchanged.
 
 ### Agent review before a pull request
 

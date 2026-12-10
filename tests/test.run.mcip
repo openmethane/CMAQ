@@ -122,6 +122,17 @@ set InTerDir   = $DataPath/wrf
 set InSatDir   = $DataPath/goes
 set OutDir     = $DataPath/mcip
 set ProgDir    = /opt/cmaq/bin
+
+# Run a different WRF fixture by setting MCIP_MET_DIR and MCIP_OUT_DIR.
+# InTerDir stays $DataPath/wrf: its GEOGRID file isn't read, because every
+# fixture has LANDUSEF in the history file.
+if ( $?MCIP_MET_DIR ) then
+  set InMetDir = $MCIP_MET_DIR
+endif
+if ( $?MCIP_OUT_DIR ) then
+  set OutDir = $MCIP_OUT_DIR
+endif
+
 set WorkDir    = $OutDir
 
 #-----------------------------------------------------------------------

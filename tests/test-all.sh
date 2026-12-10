@@ -38,6 +38,11 @@ if [ ! -s "${TEST_OUTPUT_DIR}/mcip/GRIDBDY2D_mcip-test" ]; then
   exit 1
 fi
 
+# test that MCIP turns lakes into water, for USGS land use with lakes
+MCIP_MET_DIR="${TEST_OUTPUT_DIR}/wrf-usgs28" MCIP_OUT_DIR="${TEST_OUTPUT_DIR}/mcip-usgs28" \
+  $TESTS_ROOT/test.run.mcip
+$TESTS_ROOT/check-mcip-usgs28.sh "${TEST_OUTPUT_DIR}/mcip-usgs28/GRIDCRO2D_mcip-test"
+
 # test that ICON runs and produces non-zero output
 $TESTS_ROOT/test.run.icon
 if [ ! -s "${TEST_OUTPUT_DIR}/icon/ICON_icon-test_CH4only_profile" ]; then
