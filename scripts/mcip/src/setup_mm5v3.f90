@@ -97,6 +97,9 @@ SUBROUTINE setup_mm5v3 (ctmlays)
 !           07 Sep 2011  Updated disclaimer.  (T. Otte)
 !           21 Aug 2012  Added default value for new variable MET_PCP_INCR
 !                        which is specifically for WRFv3.2+.  (T. Otte)
+!           11 Dec 2026  Open Methane: set MET_LU_LAKE to -1 (no separate lake
+!                        category in MM5), backported from MCIP v4.3.
+!                        (openmethane/CMAQ#13)
 !-------------------------------------------------------------------------------
 
   USE files
@@ -408,12 +411,15 @@ SUBROUTINE setup_mm5v3 (ctmlays)
       IF ( ( met_lu_water == 7 ) .OR. ( met_lu_water == -999 ) ) THEN
         nummetlu   = 13
         met_lu_src = 'MM5'
+        met_lu_lake = -1
       ELSE IF ( met_lu_water == 16 ) THEN
         nummetlu   = 24
         met_lu_src = 'USGS'
+        met_lu_lake = -1
       ELSE IF ( met_lu_water == 15 ) THEN
         nummetlu   = 16 
         met_lu_src = 'SiB'
+        met_lu_lake = -1
       ENDIF
 
       met_restart    = bhi(1,12)    ! "restarted" run? 1=yes, 0=no

@@ -92,6 +92,11 @@ SUBROUTINE getluse
 !                        land mask, returned snow/ice to land.  Now use land
 !                        mask directly from WRF if Pleim-Xiu LSM was used in
 !                        WRF.  (T. Otte)
+!           11 Dec 2026  Open Methane: added "USGS28" for USGS 24-category
+!                        land use plus lakes (backported from MCIP v5.0), and
+!                        convert lakes to generic water before the land-water
+!                        mask is built (backported from MCIP v4.3).
+!                        (openmethane/CMAQ#13)
 !-------------------------------------------------------------------------------
 
   USE luvars
@@ -152,6 +157,13 @@ SUBROUTINE getluse
     lice   = 24
     DO i = 1, nummetlu
       xludesc(i) = TRIM(xlusrc) // ': ' // TRIM(lucatusgs24(i))
+    ENDDO
+  ELSE IF ( ( met_lu_src(1:3) == "USG" ) .AND. ( nummetlu == 28 ) ) THEN
+    xlusrc = "USGS28"
+    lwater = 16
+    lice   = 24
+    DO i = 1, nummetlu
+      xludesc(i) = TRIM(xlusrc) // ': ' // TRIM(lucatusgs28(i))
     ENDDO
   ELSE IF ( ( met_lu_src(1:3) == "USG" ) .AND. ( nummetlu == 33 ) ) THEN
     xlusrc = "USGS33"
@@ -340,6 +352,18 @@ SUBROUTINE getluse
     ENDIF  ! NLCD-MODIS
 
   ENDIF  ! fractional land use
+
+!-------------------------------------------------------------------------------
+! If lakes are defined in WRF land-use classification, convert lakes to
+! generic water category here.
+!-------------------------------------------------------------------------------
+
+  IF ( met_lu_lake > 0 ) THEN  ! lakes in a separate land use index
+    WHERE ( NINT(xdluse) == met_lu_lake )
+      xdluse = met_lu_water
+    ENDWHERE
+    xluse(:,:,met_lu_water) = xluse(:,:,met_lu_water) + xluse(:,:,met_lu_lake)
+  ENDIF
 
 !-------------------------------------------------------------------------------
 ! Define land-water mask.
