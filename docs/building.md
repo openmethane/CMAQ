@@ -22,11 +22,12 @@ system, find the equivalents of these:
 | `csh` | `csh` | The `bldit.*` scripts and the test run scripts are csh |
 | `m4` | `m4` | Used by the I/O API build |
 | `wget`, `ca-certificates` | `wget`, `ca-certificates` | To download the I/O API |
+| `ncdump` | `netcdf-bin` | The tests read MCIP's output with it |
 
 <!-- ci:run -->
 ```bash
 sudo apt-get update
-sudo apt-get install -y build-essential m4 csh gfortran libnetcdff-dev libmpich-dev wget ca-certificates
+sudo apt-get install -y build-essential m4 csh gfortran libnetcdff-dev libmpich-dev wget ca-certificates netcdf-bin
 ```
 
 ## Where things go
@@ -80,7 +81,7 @@ scripts/build.sh bcon
 ```
 
 Then run the tests with `tests/test-all.sh`, which runs MCIP, ICON and BCON
-against a small WRF fixture. It expects the binaries in `/opt/cmaq/bin`.
+against small WRF fixtures. It expects the binaries in `/opt/cmaq/bin`.
 
 ## Settings for a different system
 

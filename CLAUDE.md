@@ -8,6 +8,8 @@ Open Methane's fork of US EPA CMAQ 5.0.2 (Fortran/C, csh build scripts). The mai
 
 Most of `models/` and `tools/` is untouched upstream EPA code. Fork-specific work lives mainly in `Dockerfile`, `scripts/` (build/config scripts), `tests/`, and the `CH4only` mechanism/profile directories.
 
+`docs/upstream-changes.md` lists every change to upstream code, with the upstream version that has the same change. A PR that changes upstream code (anything under `models/` or MCIP's source) adds or updates a row there. To fix something newer upstream already fixes, backport upstream's code rather than writing our own, and follow that file's convention for the revision history at the top of each changed file.
+
 ## Build and test
 
 The supported build is the Dockerfile. A native build isn't supported, but `docs/building.md` documents it and the `native-build.yaml` workflow follows that document literally, so keep the two in step (the commands in `<!-- ci:run -->` blocks are what CI runs).
@@ -17,7 +19,7 @@ make build   # docker build --target debs: both .deb files into dist/
 make test    # --target test: installs openmethane-cmaq in a clean debian:trixie-slim, runs tests/check-libs.sh and tests/test-all.sh
 ```
 
-There are no unit tests. `tests/test-all.sh` runs MCIP → ICON → BCON in sequence (each later step consumes MCIP output) against the small WRF fixture in `tests/test-data/wrf`, and only checks that each output file exists and is non-empty. `tests/check-libs.sh` runs `ldd` over every ELF file in the installed package. To run one step, run a container from the `test` stage interactively, copy `tests/test-data/*` into a dir, export `M3DATA` to it, and run `tests/test.run.mcip` (ICON/BCON need MCIP's `GRIDDESC` and `METCRO3D` output first).
+There are no unit tests. `tests/test-all.sh` runs MCIP → ICON → BCON in sequence (each later step consumes MCIP output) against the small WRF fixture in `tests/test-data/wrf`, and only checks that each output file exists and is non-empty. It also runs MCIP on `tests/test-data/wrf-usgs28` (USGS land use with lakes, derived from the `wrf` fixture by `tests/make-usgs28-fixture.py`) and checks the land use in its output with `tests/check-mcip-usgs28.sh`. To run MCIP on another fixture, set `MCIP_MET_DIR` and `MCIP_OUT_DIR`. `tests/check-libs.sh` runs `ldd` over every ELF file in the installed package. To run one step, run a container from the `test` stage interactively, copy `tests/test-data/*` into a dir, export `M3DATA` to it, and run `tests/test.run.mcip` (ICON/BCON need MCIP's `GRIDDESC` and `METCRO3D` output first).
 
 ## Build architecture
 

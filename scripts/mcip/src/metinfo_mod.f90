@@ -59,6 +59,8 @@ MODULE metinfo
 !           21 Aug 2012  Added MET_PCP_INCR to accommodate WRFv3.2 option to
 !                        output incremental (rather than accumulated)
 !                        precipitation.  (T. Otte)
+!           11 Dec 2026  Open Methane: added MET_LU_LAKE, backported from
+!                        MCIP v4.3.  (openmethane/CMAQ#13)
 !-------------------------------------------------------------------------------
 
   IMPLICIT NONE
@@ -113,6 +115,7 @@ MODULE metinfo
 
   INTEGER           :: met_cumulus     ! cumulus parameterization scheme
   INTEGER           :: met_expl_moist  ! explicit moist physics scheme
+  INTEGER           :: met_lu_lake     ! lake index in land use
   INTEGER           :: met_lu_water    ! water category in land use
   CHARACTER(LEN=19) :: met_lu_src      ! source of land use categorization
   INTEGER           :: met_lw_rad      ! longwave radiation scheme

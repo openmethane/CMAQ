@@ -32,6 +32,9 @@ MODULE luvars
 !                        for 50-category 2001 NLCD-MODIS land use classification
 !                        as "NLCD50".  Changed LUCATNLCD to LUCATNLCD50 and
 !                        added new field LUCATNLCD40.  (T. Otte)
+!           11 Dec 2026  Open Methane: added LUCATUSGS28 for USGS 24-category
+!                        land use plus lakes, backported from MCIP v5.0.
+!                        (openmethane/CMAQ#13)
 !-------------------------------------------------------------------------------
 
   IMPLICIT NONE
@@ -94,6 +97,13 @@ MODULE luvars
        "Dry Coastal Complexes                           ", &  ! 14
        "Water                                           ", &  ! 15
        "Ice Cap and Glacier                             "  /) ! 16
+
+  CHARACTER(LEN=48), PARAMETER :: lucatusgs28 ( 28 ) =     &  ! USGS 28-category
+    (/ lucatusgs24(1:24),                                  &  ! 1-24
+       "~~~unassigned~~~                                ", &  ! 25
+       "~~~unassigned~~~                                ", &  ! 26
+       "~~~unassigned~~~                                ", &  ! 27
+       "Lake                                            "  /) ! 28
 
   CHARACTER(LEN=48), PARAMETER :: lucatusgs33 ( 33 ) =     &  ! USGS 33-category
     (/ lucatusgs24(1:24),                                  &  ! 1-24

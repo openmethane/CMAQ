@@ -120,6 +120,9 @@ SUBROUTINE setup_wrfem (cdfid, ctmlays)
 !                        use classification as "NLCD40".  Added alternate name
 !                        for 50-category 2001 NLCD-MODIS land use classification
 !                        as "NLCD50".  (T. Otte)
+!           11 Dec 2026  Open Methane: read the lake category (ISLAKE) into
+!                        MET_LU_LAKE, backported from MCIP v4.3.
+!                        (openmethane/CMAQ#13)
 !-------------------------------------------------------------------------------
 
   USE metinfo
@@ -505,7 +508,14 @@ SUBROUTINE setup_wrfem (cdfid, ctmlays)
       WRITE (*,f9400) TRIM(pname), 'NUM_LAND_CAT', TRIM(nf90_strerror(rcode))
       CALL graceful_stop (pname)
     ENDIF
+
+    rcode = nf90_get_att (cdfid, nf90_global, 'ISLAKE', met_lu_lake)
+    IF ( rcode /= nf90_noerr ) THEN
+      WRITE (*,f9400) TRIM(pname), 'ISLAKE', TRIM(nf90_strerror(rcode))
+      CALL graceful_stop (pname)
+    ENDIF
   ELSE
+    met_lu_lake = -1  ! no separate lake category before WRFv3.1
     rcode = nf90_inq_dimid (cdfid, 'land_cat_stag', dimid)
     IF ( rcode /= nf90_noerr ) THEN  ! only exists with fractional land use
       SELECT CASE ( met_lu_src(1:3) )

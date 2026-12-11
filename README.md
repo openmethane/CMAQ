@@ -12,6 +12,9 @@ Other changes from the official CMAQ v5.0.2 release include:
  - support for newer file formats, ie WRFv4
  - updates to build scripts to enable building and running in docker
 
+[docs/upstream-changes.md](docs/upstream-changes.md) lists every change, and
+which newer upstream versions also have it.
+
 ## Packages
 
 CMAQ is published as two Debian packages, attached to each
