@@ -30,7 +30,11 @@ IOAPI_SHA256="d0a3480c80fcf4977133d36e55845594e58ce479661866e24bebc17a2c02c7e6"
 LIB_IOAPI_DIR="$( cd -- "$(dirname "$0")" >/dev/null 2>&1 ; pwd -P )"
 
 # fetch ioapi source and extract it
-wget -nv https://www.cmascenter.org/ioapi/download/ioapi-${IOAPI_VERSION}.tar.gz  -O ${IOAPI_TAR}
+# cmascenter.org's certificate chains to an emSign root that Ubuntu's
+# ca-certificates no longer ships, so wget can't verify it (#15). Skipping the
+# check is safe because the SHA-256 check below rejects any file but the one
+# we recorded. Revert to checking the certificate once the chain verifies again.
+wget -nv --no-check-certificate https://www.cmascenter.org/ioapi/download/ioapi-${IOAPI_VERSION}.tar.gz  -O ${IOAPI_TAR}
 echo "${IOAPI_SHA256}  ${IOAPI_TAR}" | sha256sum --check -
 mkdir -p "${IOAPI_DIR}"
 tar -xzvf ${IOAPI_TAR} -C "${IOAPI_DIR}"
