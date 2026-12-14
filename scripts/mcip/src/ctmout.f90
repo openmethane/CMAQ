@@ -16,38 +16,43 @@
 !  subject to their copyright restrictions.                                    !
 !------------------------------------------------------------------------------!
 
-REAL FUNCTION cori (phi)
+SUBROUTINE ctmout (mcip_now, sdate, stime)
 
 !-------------------------------------------------------------------------------
-! Name:     Coriolis parameter
-! Purpose:  Calculates Coriolis parameter (vertical component of the earth's
-!           vorticity) from latitude.
-! Revised:  03 Sep 2009  Original version.  (T. Otte)
-!           07 Sep 2011  Updated disclaimer.  (T. Otte)
+! Name:     CTM Output -- Create output for CTM
+! Purpose:  Output time-varying fields.
+! Revised:  19 Dec 2018  Original version in MCIPv5.0.  Subsumes parts of
+!                        metcro.f90, metdot.f90, soilcro.f90, and moscro.f90
+!                        from MCIPv4.5.  (T. Spero)
 !-------------------------------------------------------------------------------
+
+  USE mcipparm, ONLY: ioform
 
   IMPLICIT NONE
 
-  REAL(8)                      :: deg2rad ! convert degrees to radians
-  REAL(8),       PARAMETER     :: omega   = 7.2921d-5  ! sidereal day
-  REAL,          INTENT(IN)    :: phi     ! latitude [deg]
-  REAL(8)                      :: phirad  ! latitude [rad]
-  REAL(8)                      :: pi
-  REAL(8)                      :: piover4 ! pi/4
+  CHARACTER(LEN=24),  INTENT(IN)    :: mcip_now
+  INTEGER,            INTENT(IN)    :: sdate
+  INTEGER,            INTENT(IN)    :: stime
 
 !-------------------------------------------------------------------------------
-! Compute constants.
+! Write time-varying output fields.
 !-------------------------------------------------------------------------------
 
-  piover4 = DATAN(1.0d0)
-  pi      = 4.0d0 * piover4
-  deg2rad = pi / 1.8d2
+  SELECT CASE ( ioform )
+
+    CASE ( 1 )  ! Models-3 I/O API
+      CALL outcm3io (sdate, stime)
+
+    CASE ( 2 )  ! netCDF
+      CALL outncf    (mcip_now, sdate, stime)
+      CALL outncfbdy (mcip_now, sdate, stime)
+
+  END SELECT
 
 !-------------------------------------------------------------------------------
-! Compute Coriolis parameter, CORI.
+! Print sample output to log file.
 !-------------------------------------------------------------------------------
 
-  phirad = DBLE(phi) * deg2rad
-  cori   = REAL( 2.0d0 * omega * DSIN(phirad) )
+  CALL outclog
 
-END FUNCTION cori
+END SUBROUTINE ctmout

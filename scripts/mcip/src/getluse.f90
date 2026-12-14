@@ -92,9 +92,25 @@ SUBROUTINE getluse
 !                        land mask, returned snow/ice to land.  Now use land
 !                        mask directly from WRF if Pleim-Xiu LSM was used in
 !                        WRF.  (T. Otte)
+!           26 Nov 2014  Added code to handle separate lake category option in
+!                        USGS and MODIS land use classifications from WRF by
+!                        converting lakes to generic water (because CMAQ does
+!                        not distinguish handling lakes of yet).  Also removed
+!                        requirement to have FRC_URB available when the urban
+!                        canopy model is used in WRF.  (T. Spero and C. Nolte)
+!           30 Oct 2015  Corrected logic on filling PURB to account for case
+!                        where FRC_URB has not been allocated.  (T. Spero)
+!           09 Feb 2018  Added capability to properly process PURB when the
+!                        21-category MODIS land use is used in WRF.  Added
+!                        processing of fractional land use for NOAH Mosaic.
+!                        (T. Spero)
+!           22 Jun 2018  Changed name of module LUVARS to LUCATS to minimize
+!                        confusion.  (T. Spero)
+!           08 Aug 2018  Corrected bug in setting land use category names in
+!                        MCIP for USGS24 + lakes.  (T. Spero)
 !-------------------------------------------------------------------------------
 
-  USE luvars
+  USE lucats
   USE metvars
   USE metinfo, nx => met_nx, ny => met_ny
   USE xvars
@@ -108,8 +124,6 @@ SUBROUTINE getluse
   INTEGER                           :: i
   INTEGER                           :: ii
   INTEGER                           :: jj
-  INTEGER                           :: lice
-  INTEGER                           :: lwater
   INTEGER                           :: lu
   INTEGER                           :: lumax
   CHARACTER(LEN=16),  PARAMETER     :: pname     = 'GETLUSE'
@@ -147,59 +161,45 @@ SUBROUTINE getluse
   lumax  = nummetlu
 
   IF ( ( met_lu_src(1:3) == "USG" ) .AND. ( nummetlu == 24 ) ) THEN
-    xlusrc = "USGS24"
-    lwater = 16
-    lice   = 24
+    xlusrc = "USGS24"  ! accounts for lake category 28
     DO i = 1, nummetlu
       xludesc(i) = TRIM(xlusrc) // ': ' // TRIM(lucatusgs24(i))
     ENDDO
+  ELSE IF ( ( met_lu_src(1:3) == "USG" ) .AND. ( nummetlu == 28 ) ) THEN
+    xlusrc = "USGS28"
+    DO i = 1, nummetlu
+      xludesc(i) = TRIM(xlusrc) // ': ' // TRIM(lucatusgs28(i))
+    ENDDO
   ELSE IF ( ( met_lu_src(1:3) == "USG" ) .AND. ( nummetlu == 33 ) ) THEN
     xlusrc = "USGS33"
-    lwater = 16
-    lice   = 24
     DO i = 1, nummetlu
       xludesc(i) = TRIM(xlusrc) // ': ' // TRIM(lucatusgs33(i))
     ENDDO
   ELSE IF ( ( met_lu_src(1:3) == "OLD" ) .AND. ( nummetlu == 13 ) ) THEN
     xlusrc = "MM513"
-    lwater = MAX (met_lu_water, 7)  ! accounts for -999 prior to MM5v2.12
-    lice   = 11
     DO i = 1, nummetlu
       xludesc(i) = TRIM(xlusrc) // ': ' // TRIM(lucatold(i))
     ENDDO
-  ELSE IF ( ( met_lu_src(1:3) == "MOD" ) .AND. ( nummetlu == 33 ) ) THEN
-    xlusrc = "MODIS NOAH"
-    lwater = 17
-    lice   = 15
-    DO i = 1, nummetlu
-      xludesc(i) = TRIM(xlusrc) // ': ' // TRIM(lucatmod(i))
-    ENDDO
-  ELSE IF ( ( met_lu_src(1:3) == "MOD" ) .AND. ( nummetlu == 20 ) ) THEN
-    xlusrc = "MODIS NOAH"
-    lwater = 17
-    lice   = 15
+  ELSE IF ( ( met_lu_src(1:3) == "MOD" ) .AND. ( nummetlu == 20 ) .OR.  &
+            ( met_lu_src(1:3) == "MOD" ) .AND. ( nummetlu == 21 ) .OR.  &
+            ( met_lu_src(1:3) == "MOD" ) .AND. ( nummetlu == 33 ) ) THEN
+    xlusrc = "MODIS NOAH"  ! accounts for lake category 21
     DO i = 1, nummetlu
       xludesc(i) = TRIM(xlusrc) // ': ' // TRIM(lucatmod(i))
     ENDDO
   ELSE IF ( ( met_lu_src(1:3) == "NLC" ) .AND. ( nummetlu == 50 ) ) THEN
     xlusrc = "NLCD50"
-    lwater = 1  ! and also 31 and 48...to be combined, below
-    lice   = 2  ! and also 46...to be combined, below
     DO i = 1, nummetlu
       xludesc(i) = TRIM(xlusrc) // ': ' // TRIM(lucatnlcd50(i))
     ENDDO
   ELSE IF ( ( met_lu_src(1:3) == "NLC" ) .AND. ( nummetlu == 40 ) ) THEN
     xlusrc = "NLCD40"
-    lwater = 17 ! and also 21...to be combined, below
-    lice   = 15 ! and also 22...to be combined, below
     DO i = 1, nummetlu
       xludesc(i) = TRIM(xlusrc) // ': ' // TRIM(lucatnlcd40(i))
     ENDDO
   ELSE IF ( ( ( met_lu_src(1:3) == "SiB" ) .OR. ( met_lu_src(1:3) == "SIB" ) ) &
             .AND. ( nummetlu == 16 ) ) THEN
     xlusrc = "SIB"
-    lwater = 15
-    lice   = 16
     DO i = 1, nummetlu
       xludesc(i) = TRIM(xlusrc) // ': ' // TRIM(lucatsib(i))
     ENDDO
@@ -221,6 +221,13 @@ SUBROUTINE getluse
 
     xluse (:,:,1:lumax) = lufrac (sc:ec,sr:er,:)
     xdluse(:,:)         = landuse(sc:ec,sr:er)
+
+    IF ( iflu2wrfout ) THEN
+
+      xlufrac2   (:,:,:) = lufrac2  (sc:ec,sr:er,1:nummosaic)
+      xmoscatidx (:,:,:) = moscatidx(sc:ec,sr:er,1:nummosaic)
+
+    ENDIF
 
   ELSE
 
@@ -342,6 +349,18 @@ SUBROUTINE getluse
   ENDIF  ! fractional land use
 
 !-------------------------------------------------------------------------------
+! If lakes are defined in WRF land-use classification, convert lakes to
+! generic water category here.
+!-------------------------------------------------------------------------------
+
+  IF ( met_lu_lake > 0 ) THEN  ! lakes in a separate land use index
+    WHERE ( NINT(xdluse) == met_lu_lake )
+      xdluse = met_lu_water
+    ENDWHERE
+    xluse(:,:,met_lu_water) = xluse(:,:,met_lu_water) + xluse(:,:,met_lu_lake)
+  ENDIF
+
+!-------------------------------------------------------------------------------
 ! Define land-water mask.
 !-------------------------------------------------------------------------------
 
@@ -354,7 +373,7 @@ SUBROUTINE getluse
     ! LANDMASK is a dynamic, time-variant field in WRF for LSMs other than P-X,
     ! so reconstruct it as a static field using the dominant land-use category.
 
-    WHERE ( NINT(xdluse) == lwater )  ! water
+    WHERE ( NINT(xdluse) == met_lu_water )  ! water
       xlwmask = 0.0
     ELSEWHERE  ! land
       xlwmask = 1.0
@@ -365,10 +384,10 @@ SUBROUTINE getluse
 !-------------------------------------------------------------------------------
 ! Fill percentage of urban area (PURB) based on amount of land in grid cell.
 ! When urban canopy model is used in WRF, use fraction of urban area in
-! cell (FRC_URB) to fill PURB.
+! cell (FRC_URB) to fill PURB, if PRC_URB is available.
 !-------------------------------------------------------------------------------
 
-  IF ( met_urban_phys >= 1 ) THEN  ! urban canopy model used in WRF; use FRC_URB
+  IF ( met_urban_phys >= 1 ) THEN
 
     sc = x0
     ec = x0 + ncols_x - 1
@@ -382,22 +401,22 @@ SUBROUTINE getluse
     DO row = 1, nrows_x
       DO col = 1, ncols_x
  
-        IF ( NINT(xdluse(col,row)) == lwater ) THEN  ! water is dominant
+        IF ( NINT(xdluse(col,row)) == met_lu_water ) THEN  ! water is dominant
           xpurb(col,row) = 0.0
         ELSE  ! land is dominant over water in cell
-          IF ( xluse(col,row,lwater) < 1.0 ) THEN
+          IF ( xluse(col,row,met_lu_water) < 1.0 ) THEN
             IF ( TRIM(xlusrc) == 'USGS33' ) THEN
               xpurb(col,row) = ( ( xluse(col,row,1)  + xluse(col,row,31) +    &
                                    xluse(col,row,32) + xluse(col,row,33) ) /  &
-                                 (1.0 - xluse(col,row,lwater)) ) * 100.0
+                                 (1.0 - xluse(col,row,met_lu_water)) ) * 100.0
             ELSE IF ( TRIM(xlusrc) == 'MODIS NOAH' ) THEN
               IF ( nummetlu == 33 ) THEN
                 xpurb(col,row) = ( ( xluse(col,row,13) + xluse(col,row,31) +    &
                                      xluse(col,row,32) + xluse(col,row,33) ) /  &
-                                   (1.0 - xluse(col,row,lwater)) ) * 100.0
-              ELSE IF ( nummetlu == 20 ) THEN
+                                   (1.0 - xluse(col,row,met_lu_water)) ) * 100.0
+              ELSE IF ( ( nummetlu == 20 ) .OR. ( nummetlu == 21 ) ) THEN
                 xpurb(col,row) = ( xluse(col,row,13) /  &
-                                   (1.0 - xluse(col,row,lwater)) ) * 100.0
+                                   (1.0 - xluse(col,row,met_lu_water)) ) * 100.0
               ENDIF
             ELSE IF ( TRIM(xlusrc) == 'NLCD50' ) THEN
               xpurb(col,row) = ( ( xluse(col,row,3) * 0.10 +    &
@@ -405,19 +424,19 @@ SUBROUTINE getluse
                                    xluse(col,row,5) * 0.65 +    &
                                    xluse(col,row,6) * 0.90 +    &
                                    xluse(col,row,44)       ) /  &
-                                 (1.0 - xluse(col,row,lwater)) ) * 100.0
+                                 (1.0 - xluse(col,row,met_lu_water)) ) * 100.0
             ELSE IF ( TRIM(xlusrc) == 'NLCD40' ) THEN
               xpurb(col,row) = ( ( xluse(col,row,23) * 0.10 +    &
                                    xluse(col,row,24) * 0.35 +    &
                                    xluse(col,row,25) * 0.65 +    &
                                    xluse(col,row,26) * 0.90 +    &
                                    xluse(col,row,13)        ) /  &
-                                 (1.0 - xluse(col,row,lwater)) ) * 100.0
+                                 (1.0 - xluse(col,row,met_lu_water)) ) * 100.0
             ELSE IF ( TRIM(xlusrc) == 'SIB' ) THEN
               xpurb(col,row) = 0.0  ! urban is not specified in SiB
             ELSE  ! "OLD" from MM5
               xpurb(col,row) = ( xluse(col,row,1) /  &
-                                 (1.0 - xluse(col,row,lwater)) ) * 100.0
+                                 (1.0 - xluse(col,row,met_lu_water)) ) * 100.0
             ENDIF
           ELSE
             xpurb(col,row) = 0.0
