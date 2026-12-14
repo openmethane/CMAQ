@@ -4,9 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Open Methane's fork of US EPA CMAQ 5.0.2 (Fortran/C, csh build scripts). The main science change is the `CH4only` chemical mechanism (`models/CCTM/MECHS/CH4only`) plus matching profiles in `models/BCON/prof_data/CH4only` and `models/ICON/prof_data/CH4only`. Other fork changes are bug fixes, WRFv4 support, and build changes so everything compiles and is packaged in Docker. It is published as two Debian packages on GitHub releases, `openmethane-cmaq` (MCIP, ICON, BCON) and `openmethane-cmaq-dev` (the build environment CMAQ-Adjoint builds against: libraries, `bldmake` and `config.cmaq` under `/opt/lib` and `/opt/scripts`). No image is published; the last one was `ghcr.io/openmethane/cmaq:1.0.2`. See `README.md`, `docs/building.md` and `docs/development.md`.
+Open Methane's fork of US EPA CMAQ 5.0.2 (Fortran/C, csh build scripts). The main science change is the `CH4only` chemical mechanism (`models/CCTM/MECHS/CH4only`) plus matching profiles in `models/BCON/prof_data/CH4only` and `models/ICON/prof_data/CH4only`. MCIP is upstream MCIP 5.5, unmodified apart from its build script. Other fork changes are bug fixes and build changes so everything compiles and is packaged in Docker. It is published as two Debian packages on GitHub releases, `openmethane-cmaq` (MCIP, ICON, BCON) and `openmethane-cmaq-dev` (the build environment CMAQ-Adjoint builds against: libraries, `bldmake` and `config.cmaq` under `/opt/lib` and `/opt/scripts`). No image is published; the last one was `ghcr.io/openmethane/cmaq:1.0.2`. See `README.md`, `docs/building.md` and `docs/development.md`.
 
 Most of `models/` and `tools/` is untouched upstream EPA code. Fork-specific work lives mainly in `Dockerfile`, `scripts/` (build/config scripts), `tests/`, and the `CH4only` mechanism/profile directories.
+
+`docs/upstream-changes.md` lists every change to upstream code, with the upstream version that has the same change. A PR that changes upstream code (anything under `models/`) adds or updates a row there. To fix something newer upstream already fixes, backport upstream's code rather than writing our own, and follow that file's convention for the revision history at the top of each changed file. Don't patch MCIP (`scripts/mcip`, upstream's `PREP/mcip`): take fixes by moving to a newer upstream MCIP, and backport only when upgrading isn't an option.
 
 ## Build and test
 
@@ -27,7 +29,7 @@ The `Dockerfile` is the source of truth for what gets built and in what order, a
 2. `pario` and `stenex`: `models/PARIO` and `models/STENEX` via their `makefile.gcc`.
 3. `bldmake` (`models/BLDMAKE`, via `scripts/build/bldit.bldmake`), the CMAQ tool that generates Makefiles from `cfg.*` files.
 4. `bcon` and `icon` via `scripts/{bcon,icon}/bldit.*` (these use bldmake). They default to `MECH=CH4only` and pull mechanism files from `models/CCTM/MECHS/$MECH` and profiles from `models/{BCON,ICON}/prof_data/$MECH`.
-5. `mcip` via `scripts/mcip/build_mcip.sh` (plain `make` in `scripts/mcip/src`).
+5. `mcip` via `scripts/mcip/build_mcip.sh`, which runs upstream's `Makefile` in `scripts/mcip/src` with `FC`, `FFLAGS` and `LIBS` on the `make` command line (they override the `Makefile`'s ifort settings, so the `Makefile` stays unmodified).
 
 CCTM and its variants (`CCTM_APT`, `CCTM_DDM3D`, `CCTM_ISAM`, `CCTM_STM`, `CCTM_VBS`), JPROC, PROCAN and `tools/` are **not** built. `models/CCTM` is copied in only for its `ICL` and `MECHS` directories.
 
