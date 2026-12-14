@@ -27,13 +27,14 @@
 
 # set echo
 
-#> Set full path of Fortran 90 compiler
-setenv FC ${myFC}
-setenv FFLAGS "-g -O0 -I${IOAPI_MOD} ${NETCDF_MOD}"
-setenv LIBS "${IOAPI_LIB} ${NETCDF_LIB}"
+#> Upstream's Makefile sets FC, FFLAGS and LIBS for ifort, and a make
+#> variable set in a Makefile overrides the environment, so pass ours on
+#> the command line instead of editing the Makefile.
+set FFLAGS = "-g -O0 -I${IOAPI_MOD} ${NETCDF_MOD}"
+set LIBS = "${IOAPI_LIB} ${NETCDF_LIB}"
 
 cd src
-make
+make FC="${myFC}" FFLAGS="${FFLAGS}" LIBS="${LIBS}"
 
  if ( $status != 0 ) then
     echo "   *** failure in make ***"
