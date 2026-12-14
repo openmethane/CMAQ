@@ -68,13 +68,15 @@ SUBROUTINE resistcalc
 !                        NLCD40.  Values for RST are taken from WRFv3.4
 !                        module_sf_pxlsm_data.F.  F2 values for NLCD40 are
 !                        adapted from F2 values for NLCD50.  (T. Otte)
+!           21 Apr 2017  Updated F2 for MODIS for category 21 as "Lake".
+!                        (T. Spero)
+!           26 Jun 2018  Now use netCDF tokens for missing data.  (T. Spero)
 !-------------------------------------------------------------------------------
 
   USE mcipparm
   USE const
   USE const_pbl
   USE xvars
-  USE m3utilio, ONLY: badval3
 
   IMPLICIT NONE
 
@@ -114,7 +116,7 @@ SUBROUTINE resistcalc
   REAL, PARAMETER :: f2defmod ( 33 ) = &
     (/   0.90,   0.90,   0.90,   0.90,   0.90,   0.50,   0.50,   0.60,  &
          0.60,   0.70,   0.99,   0.93,   0.80,   0.85,   0.99,   0.30,  &
-         1.00,   0.50,   0.60,   0.20,   0.00,   0.00,   0.00,   0.00,  &
+         1.00,   0.50,   0.60,   0.20,   1.00,   0.00,   0.00,   0.00,  &
          0.00,   0.00,   0.00,   0.00,   0.00,   0.00,   0.84,   0.82,   0.80 /)
 
   REAL, PARAMETER :: rstmod ( 33 ) = &
@@ -264,7 +266,7 @@ SUBROUTINE resistcalc
 
         IF ( NINT(xlwmask(c,r)) == 0 ) THEN  ! water
 
-          xrstom(c,r) = badval3   ! inverse taken in metcro.F
+          xrstom(c,r) = fillreal  ! inverse taken in metcro.F
 
         ELSE
 
@@ -320,8 +322,8 @@ SUBROUTINE resistcalc
 
       ELSE  ! ustar = 0.0
 
-        xradyn(c,r) = badval3  ! inverse taken in metcro.F
-        xrstom(c,r) = badval3  ! inverse taken in metcro.F
+        xradyn(c,r) = fillreal  ! inverse taken in metcro.F
+        xrstom(c,r) = fillreal  ! inverse taken in metcro.F
 
       ENDIF
 

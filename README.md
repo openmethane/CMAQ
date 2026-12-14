@@ -8,9 +8,12 @@ mechanism in `models/CCTM/MECHS/CH4only`, and associated profiles in
 `models/BCON/prof_data` and `models/ICON/prof_data`.
 
 Other changes from the official CMAQ v5.0.2 release include:
+ - MCIP is upstream MCIP 5.5 (from CMAQ 5.5), unmodified, in place of MCIP 4.2
  - bug fixes
- - support for newer file formats, ie WRFv4
  - updates to build scripts to enable building and running in docker
+
+[docs/upstream-changes.md](docs/upstream-changes.md) lists every change, and
+which newer upstream versions also have it.
 
 ## Packages
 

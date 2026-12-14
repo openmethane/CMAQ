@@ -135,6 +135,43 @@ SUBROUTINE setgriddefs
 !                        handling.  Changed F77 character definitions to F90
 !                        standard.  (T. Otte)
 !           07 Sep 2011  Updated disclaimer.  (T. Otte)
+!           10 Apr 2015  Updated log file to indicate if 3D resolved cloud
+!                        fraction will be part of output.  (T. Spero)
+!           21 Aug 2015  Updated log file to indicate if WRF/ACM2 was used and
+!                        Monin-Obukhov length will be recalculated by MCIP to
+!                        be consistent with other ACM2 physics in WRF.
+!                        (T. Spero)
+!           17 Sep 2015  Changed IFMOLACM to IFMOLPX.  (T. Spero)
+!           23 Jun 2017  Added MET_HYBRID setting to log output.  (T. Spero)
+!           22 Feb 2018  Refined calculation of interval between WRF output
+!                        times to account for small drifts when advection time
+!                        steps do not fall exactly on the hour.  
+!                        Corrected error in text of print statement 6155.
+!                        Removed superfluous variables METROW and METCOL.
+!                        Defined METSOI.  Prevent MCIP from using meteorology
+!                        initialization time.  (T. Spero)
+!           14 Sep 2018  Removed support for MM5v3 input.  (T. Spero)
+!           18 Jun 2019  Added a flag for new surface variables with PX LSM
+!                        that can improve dust simulation in CCTM.  Changed
+!                        spacing in format statements improve readability in
+!                        log file.  Changed variable LUVCOUT to LUVBOUT to
+!                        reflect that the default 3D wind components are on the
+!                        Arakawa-C staggered grid, and the optional additional
+!                        3D winds are on the Arakawa-B staggered grid.  Added
+!                        write for IOFORM to log.  Added flag for optional
+!                        variable with KF convective scheme with radiative
+!                        feedbacks.  (T. Spero)
+!           21 Sep 2020  Corrected error in logic for processing meteorology
+!                        data at a time interval that is coarser than the
+!                        available data in the file.  (T. Spero)
+!           30 Apr 2024  Changed constraint on XORIG and YORIG for Lambert
+!                        conformal projections with user-specified runtime
+!                        reference latitude. Original constraint of 500 meters
+!                        introduced an error in calculating the location of the
+!                        lower-left corner in domains with a horizontal grid
+!                        spacing that is not a multiple of 1 km. Now using a
+!                        constraint of 5 meters to allow for "neater" XORIG
+!                        and YORIG values across compilers. (T. Spero)
 !-------------------------------------------------------------------------------
 
   USE mcipparm
@@ -142,7 +179,6 @@ SUBROUTINE setgriddefs
   USE metinfo
   USE coord
   USE m3utilio
-  USE sat2mcip
 
   IMPLICIT NONE
 
@@ -150,11 +186,12 @@ SUBROUTINE setgriddefs
   CHARACTER(LEN=16),  PARAMETER     :: pname     = 'SETGRIDDEFS'
   REAL,               PARAMETER     :: pole      = 90.0  ! degrees
   REAL                              :: rnthik
+  INTEGER                           :: ttol_min  ! minutes
   REAL                              :: xorig_ctm
   REAL                              :: xorig_m
   REAL                              :: xorig_x
   REAL                              :: xtemp
-  CHARACTER(LEN=4)                  :: yesno
+  CHARACTER(LEN=3)                  :: yesno
   REAL                              :: yorig_ctm
   REAL                              :: yorig_m
   REAL                              :: yorig_x
@@ -173,11 +210,14 @@ SUBROUTINE setgriddefs
   CHARACTER(LEN=256), PARAMETER :: f6150 = &
       "(/, 1x, a, ' was ', a, ' found in the meteorology input file')"
 
+  CHARACTER(LEN=256), PARAMETER :: f6155 = &
+      "(/, 1x, a, ' will ', a, ' be recomputed by MCIP (Only for WRF P-X LSM)')"
+
   CHARACTER(LEN=256), PARAMETER :: f6160 = &
       "(1x, a, ' will be read from the ', a, ' file')"
 
   CHARACTER(LEN=256), PARAMETER :: f6175 = &
-      "(1x, a, ' will ', a, ' be in the output file')"
+      "(/, 1x, a, ' will ', a, ' be in the output file')"
 
   CHARACTER(LEN=256), PARAMETER :: f6180 = &
       "(/, 1x, a, ' was ', a, ' used in the meteorology model')"
@@ -243,7 +283,7 @@ SUBROUTINE setgriddefs
 
   CHARACTER(LEN=256), PARAMETER :: f9400 = "(/, 1x, 70('*'), &
     & /, 1x, '*** SUBROUTINE: ', a, &
-    & /, 1x, '***   MCIP start date is earlier than input start time', &
+    & /, 1x, '***   MCIP output must start after meteorology start time', &
     & /, 1x, '***   User-defined MCIP start date = ', a, &
     & /, 1x, '***   Input meteorology start date = ', a, &
     & /, 1x, 70('*'))"
@@ -259,9 +299,10 @@ SUBROUTINE setgriddefs
 ! Define MCIP grid coordinate information from meteorology grid input.
 !-------------------------------------------------------------------------------
 
-  metcol = met_nx
-  metrow = met_ny
+  ttol_min = NINT( REAL(ttol_sec) / 60.0 )  ! convert time tolerance to minutes
+
   metlay = met_nz
+  metsoi = met_ns
 
   IF ( nthik == 0 ) THEN
     WRITE (*,f9000) TRIM(pname)
@@ -414,12 +455,12 @@ SUBROUTINE setgriddefs
 !              (e.g., temporally or spatially changing vertical coordinates)
 !-------------------------------------------------------------------------------
 
-  IF ( met_model == 1 ) THEN       ! MM5
-    IF ( met_iversion == 3 ) THEN  !    v3: terrain-following non-hydrostatic
-      vgtyp_gd = vgsgpn3
+  IF ( met_model == 2 ) THEN     ! WRF-ARW
+    IF ( met_hybrid <= 0 ) THEN  ! sigma-type vertical coordinate
+      vgtyp_gd = vgwrfem         ! terrain-following dry hydrostatic pressure
+    ELSE                         ! hybrid sigma-pressure vertical coordinate
+      vgtyp_gd = imiss3
     ENDIF
-  ELSE IF ( met_model == 2 ) THEN  ! WRF EM
-    vgtyp_gd = vgwrfem             ! terrain-following dry hydrostatic pressure
   ENDIF
 
 !-------------------------------------------------------------------------------
@@ -478,31 +519,15 @@ SUBROUTINE setgriddefs
     yorig_ctm = met_yyctr - ( met_rjctr_dot - FLOAT(y0+nthik) ) * met_resoln
 
     IF ( ( gdtyp_gd == lamgrd3 ) .AND. ( wrf_lc_ref_lat > -900.0 ) ) THEN
-      ! Force XORIG and YORIG to be even increments of 0.5*delta-X.
-      xtemp = xorig_ctm / 500.0
-      ytemp = yorig_ctm / 500.0
+      ! Force XORIG and YORIG to be in increments of 5 meters.
+      xtemp = xorig_ctm / 5.0
+      ytemp = yorig_ctm / 5.0
       xtemp = FLOAT(NINT(xtemp))
       ytemp = FLOAT(NINT(ytemp))
-      xorig_ctm = xtemp * 500.0
-      yorig_ctm = ytemp * 500.0
+      xorig_ctm = xtemp * 5.0
+      yorig_ctm = ytemp * 5.0
     ENDIF
       
-  ELSE  ! MM5
-
-    xorig_m = ( ( met_x_11 - 0.5 * FLOAT(met_nxcoarse + 1) ) *  &
-                  met_gratio ) * met_resoln
-
-    yorig_m = ( ( met_y_11 - 0.5 * FLOAT(met_nycoarse + 1) ) *  &
-                  met_gratio ) * met_resoln
-
-    xorig_x = xorig_m + FLOAT(x0-nthik) * REAL(xcell_gd)
-    yorig_x = yorig_m + FLOAT(y0-nthik) * REAL(ycell_gd)
-
-    rnthik = FLOAT(nthik)
-
-    xorig_ctm = xorig_x + rnthik * REAL(xcell_gd)
-    yorig_ctm = yorig_x + rnthik * REAL(ycell_gd)
-
   ENDIF
 
 !-------------------------------------------------------------------------------
@@ -516,9 +541,6 @@ SUBROUTINE setgriddefs
   IF ( met_model == 2 ) THEN  ! WRF -- Allow trailing digits.
     xorig_gd   = DBLE(xorig_ctm)        ! X-origin [m]
     yorig_gd   = DBLE(yorig_ctm)        ! Y-origin [m]
-  ELSE  ! MM5 -- By restriction in setup of grids, must be "round" number.
-    xorig_gd   = DBLE(NINT(xorig_ctm))  ! X-origin [m]
-    yorig_gd   = DBLE(NINT(yorig_ctm))  ! Y-origin [m]
   ENDIF
 
 !-------------------------------------------------------------------------------
@@ -530,7 +552,7 @@ SUBROUTINE setgriddefs
     CALL graceful_stop (pname)
   ENDIF
 
-  IF ( mcip_start < met_startdate ) THEN
+  IF ( mcip_start <= met_startdate ) THEN
     WRITE (*,f9400) TRIM(pname), mcip_start, met_startdate
     CALL graceful_stop (pname)
   ENDIF
@@ -596,37 +618,37 @@ SUBROUTINE setgriddefs
   END SELECT
   WRITE (*,f6100) 'LWOUT  ', lwout, TRIM(option)
 
-  SELECT CASE ( luvcout )
+  SELECT CASE ( luvbout )
     CASE ( 0 )
-      option = 'Will not output u- and v-component winds on C grid'
+      option = 'Will not output u- and v-component winds on B grid'
     CASE ( 1 )
-      option = 'Will output u- and v-component winds on C grid'
+      option = 'Will output u- and v-component winds on B grid'
     CASE DEFAULT
       option = '*** invalid ***'
   END SELECT
-  WRITE (*,f6100) 'LUVCOUT', luvcout, TRIM(option)
+  WRITE (*,f6100) 'LUVBOUT', luvbout, TRIM(option)
 
-  SELECT CASE ( lsat )
-    CASE ( 0 )
-      option = 'Will not use satellite adjustment of clouds for photolysis'
+  SELECT CASE ( ioform )
     CASE ( 1 )
-      option = 'Using GOES observed cloud fields to replace model fields'
+      option = 'Will write output in Models-3 I/O API'
+    CASE ( 2 )
+      option = 'Will write output in netCDF'
     CASE DEFAULT
       option = '*** invalid ***'
   END SELECT
-  WRITE (*,f6100) 'LSAT   ', lsat, TRIM(option)
+  WRITE (*,f6100) 'IOFORM ', ioform, TRIM(option)
 
   IF ( iflai ) THEN
-    yesno = ' '
+    yesno = ''
   ELSE
     yesno = 'NOT'
   ENDIF
   WRITE (*,f6150) 'LAI', TRIM(yesno)
 
   IF ( iflufrc ) THEN
-    yesno = ' '
+    yesno = ''
   ELSE
-    yesno = 'NOT'
+    yesno = 'NOT '
   ENDIF
   WRITE (*,f6150) 'FRACTIONAL LAND USE', TRIM(yesno)
 
@@ -640,63 +662,70 @@ SUBROUTINE setgriddefs
   ENDIF
 
   IF ( ifmol ) THEN
-    yesno = ' '
+    yesno = ''
   ELSE
     yesno = 'NOT'
   ENDIF
   WRITE (*,f6150) 'MONIN-OBUKHOV LENGTH', TRIM(yesno)
 
+  IF ( ifmolpx ) THEN
+    yesno = ''
+  ELSE
+    yesno = 'NOT'
+  ENDIF
+  WRITE (*,f6155) 'MONIN-OBUKHOV LENGTH', TRIM(yesno)
+
   IF ( ifresist ) THEN
-    yesno = ' '
+    yesno = ''
   ELSE
     yesno = 'NOT'
   ENDIF
   WRITE (*,f6150) 'AERODYNAMIC AND STOMATAL RESISTANCE', TRIM(yesno)
 
   IF ( ift2m ) THEN
-    yesno = ' '
+    yesno = ''
   ELSE
     yesno = 'NOT'
   ENDIF
   WRITE (*,f6150) '2-m TEMPERATURE', TRIM(yesno)
 
   IF ( ifq2m ) THEN
-    yesno = ' '
+    yesno = ''
   ELSE
     yesno = 'NOT'
   ENDIF
   WRITE (*,f6150) '2-m MIXING RATIO', TRIM(yesno)
 
   IF ( ifveg ) THEN
-    yesno = ' '
+    yesno = ''
   ELSE
     yesno = 'NOT'
   ENDIF
   WRITE (*,f6150) 'VEGETATION FRACTION', TRIM(yesno)
 
   IF ( ifw10m ) THEN
-    yesno = ' '
+    yesno = ''
   ELSE
     yesno = 'NOT'
   ENDIF
   WRITE (*,f6150) '10-m WIND', TRIM(yesno)
 
   IF ( ifwr ) THEN
-    yesno = ' '
+    yesno = ''
   ELSE
     yesno = 'NOT'
   ENDIF
   WRITE (*,f6150) 'CANOPY WETNESS', TRIM(yesno)
 
   IF ( ifznt ) THEN
-    yesno = ' '
+    yesno = ''
   ELSE
     yesno = 'NOT'
   ENDIF
   WRITE (*,f6150) 'ROUGHNESS LENGTH', TRIM(yesno)
 
   IF ( ifsoil ) THEN
-    yesno = ' '
+    yesno = ''
   ELSE
     yesno = 'NOT'
   ENDIF
@@ -704,7 +733,7 @@ SUBROUTINE setgriddefs
   WRITE (*,f6175) 'SOIL MOISTURE, TEMPERATURE, AND TYPE', TRIM(yesno)
 
   IF ( iftke ) THEN
-    yesno = ' '
+    yesno = ''
   ELSE
     yesno = 'NOT'
   ENDIF
@@ -716,7 +745,7 @@ SUBROUTINE setgriddefs
   ENDIF
 
   IF ( met_urban_phys >= 1 ) THEN
-    yesno = ' '
+    yesno = ''
   ELSE
     yesno = 'NOT'
   ENDIF
@@ -724,8 +753,36 @@ SUBROUTINE setgriddefs
     WRITE (*,f6180) 'URBAN CANOPY MODEL (WRF ONLY)', TRIM(yesno)
   ENDIF
 
+  IF ( ifcld3d ) THEN
+    yesno = ''
+  ELSE
+    yesno = 'NOT'
+  ENDIF
+  WRITE (*,f6150) '3D RESOLVED CLOUD FRACTION', TRIM(yesno)
+
+  IF ( ifpxwrf41 ) THEN
+    yesno = ''
+  ELSE
+    yesno = 'NOT'
+  ENDIF
+  WRITE (*,f6175) 'ADDITIONAL PX SURFACE VARIABLES', TRIM(yesno)
+
+  IF ( ifkfradextras ) THEN
+    yesno = ''
+  ELSE
+    yesno = 'NOT'
+  ENDIF
+  WRITE (*,f6175) 'ADDITIONAL KF-RAD 3D VARIABLES', TRIM(yesno)
+
+  IF ( met_hybrid > 0 ) THEN
+    yesno = ''
+  ELSE
+    yesno = 'NOT'
+  ENDIF
+  WRITE (*,f6180) 'HYBRID VERTICAL COORDINATE', TRIM(yesno)
+
   WRITE (*,'(/)')
-  WRITE (*,f6200) 'Met   ', metcol,  metrow,  metlay
+  WRITE (*,f6200) 'Met   ', met_nx,  met_ny,  metlay
   WRITE (*,f6200) 'MCIP X', ncols_x, nrows_x, metlay
   WRITE (*,f6200) 'Output', ncols,   nrows,   nlays
   WRITE (*,'(/)')

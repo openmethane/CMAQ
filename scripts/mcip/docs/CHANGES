@@ -1,5 +1,818 @@
 CHANGES for MCIP
 
+
+MCIP Version 5.5 (19 September 2024)
+
+- Changed constraint on XORIG and YORIG for Lambert conformal projections
+  with user-specified runtime reference latitude. Original constraint of
+  500 meters introduced an error in calculating the location of the
+  lower-left corner (i.e., XORIG and YORIG) in domains with a horizontal
+  grid spacing that is not a multiple of 1 km. Now using a constraint of
+  5 meters to allow for "neater" XORIG and YORIG values across compilers.
+
+  Changed files:  PREP/mcip/src/setgriddefs.f90
+
+
+- Updated WRF option translation for the MCIP metadata for new physics
+  introduced between WRFv4.1 and WRFv4.6.
+
+  Changed files:  PREP/mcip/src/wrfemopts.f90
+
+
+- Removed redundant NF90_OPEN/NF90_CLOSE couplet to improve efficiency.
+
+  Changed files:  PREP/mcip/src/rdwrfem.f90
+
+
+- Updated version stamp.
+
+  Changed files:  PREP/mcip/src/mcipparm_mod.f90
+
+--------------------------------------------------------------------------------
+
+MCIP Version 5.4 (12 July 2022)
+
+- Updated version stamp.
+
+  Changed files:  PREP/mcip/src/mcipparm_mod.f90
+
+--------------------------------------------------------------------------------
+
+MCIP Version 5.3.3 (30 June 2021)
+
+- Removed reliance on reading F (Coriolis parameter) from WRF output for
+  PV scaling in CMAQ.  Instead, calculate F from latitude.
+
+  Changed files:  mcip5/rdwrfem.f90
+
+
+- Corrected error in logic for processing meteorology data at a time interval
+  that is coarser than the available data in the file.
+
+  Changed files:  mcip5/setgriddefs.f90
+
+
+- Updated description and units for potential vorticity to adhere to
+  constraints on character field in I/O API. Note that units do not conform
+  to MKS, but full explanation is given in the description field.
+
+  Changed files:  mcip5/init_ctm.f90
+
+
+- Corrected minor bug in assigning bounds for XCLAY_PX, as identified in
+  CMAS Center Forum.
+
+  Changed files:  mcip5/metvars2ctm.f90
+
+
+- Changed write statement for MCIP-generated GRIDDESC files to accommodate
+  domains with more than 999 grid cells on a side.
+
+  Changes files:  mcip5/wrgdesc.f90
+
+
+- Updated Makefile to reflect newer options for PGI.
+
+  Changed files:  mcip5/Makefile
+
+
+- Updated version stamp. With this release, the versioning for MCIP will
+  become consistent with the CMAQ system. The version skips from MCIPv5.1
+  to MCIPv5.3.3. (There is no MCIPv5.2 or MCIPv5.3.)
+
+  Changed files:  mcip5/mcipparm_mod.f90
+
+--------------------------------------------------------------------------------
+
+MCIP Version 5.1 (25 November 2019)
+
+- Expanded options to allow for surface analysis nudging option 2 (FASDAS),
+  which has been available since WRFv3.8.
+
+  Changed files:  mcip5/blddesc.f90
+                  mcip5/setup_wrfem.f90
+
+
+- Corrected setting for namelist variable file_geo in namelist generation
+  part of the script.
+
+  Changed files:  mcip5/run_mcip.csh
+
+
+- Corrected error in setting the 3D fractional cloud coverage on one of the
+  lateral boundaries.
+
+  Changed files:  mcip5/ctmproc.f90
+
+
+- Updated release stamp.
+
+  Changed files:  mcip5/mcipparm_mod.f90
+
+--------------------------------------------------------------------------------
+
+MCIP Version 5.0 (19 June 2019)
+
+- Updated units of output fields to conform to CF compliance.  These units
+  were formerly set in gridout.f90, groutcom_mod.f90, luoutcom_mod.f90,
+  mcoutcom_mod.f90, mdoutcom_mod.f90, metcro.f90, mosoutcom_mod.f90, and
+  soioutcom_mod.f90.  They are now all contained in a new routine.
+
+  New file:       mcip5/init_ctm.f90
+
+
+- Renamed module with land use categories to avoid confusion.
+
+  Changed file:   mcip5/getluse.f90
+
+  New file:       mcip5/lucats_mod.f90
+
+  Deleted file:   mcip5/luvars_mod.f90
+
+
+- Renamed module with netCDF IO routines to broaden usage beyond WRF.
+
+  Changed file:   mcip5/rdwrfem.f90
+                  mcip5/setup_wrfem.f90
+
+  New file:       mcip5/netcdf_io_mod.f90
+
+  Deleted file:   mcip5/wrf_netcdf_mod.f90
+
+
+- Combined elements of MCIP output fields from several modules into a single
+  Fortran module.
+
+  Changed files:  mcip5/alloc_ctm.f90
+                  mcip5/dealloc_ctm.f90
+                  mcip5/gridout.f90
+                  mcip5/lucro.f90
+                  mcip5/metcro.f90
+                  mcip5/metdot.f90
+                  mcip5/moscro.f90
+                  mcip5/soilcro.f90
+
+  New file:       mcip5/ctmvars_mod.f90
+
+  Deleted files:  mcip5/groutcom_mod.f90
+                  mcip5/luoutcom_mod.f90
+                  mcip5/mcoutcom_mod.f90
+                  mcip5/mdoutcom_mod.f90
+                  mcip5/mosoutcom_mod.f90
+                  mcip5/soioutcom_mod.f90
+
+
+- Created a missing value token for MCIP.
+
+  Changed files:  mcip5/gridout.f90
+                  mcip5/init_x.f90
+                  mcip5/mcipparm_mod.f90
+                  mcip5/metcro.f90
+                  mcip5/metvars2ctm.f90
+                  mcip5/pblsup.f90
+                  mcip5/resistcalc.f90
+                  mcip5/setup_wrfem.f90
+
+
+- Changed internal data formats for output variables to use data structures.
+
+  Changed files:  mcip5/alloc_ctm.f90
+                  mcip5/ctmvars_mod.f90
+                  mcip5/dealloc_ctm.f90
+                  mcip5/gridout.f90
+                  mcip5/init_ctm.f90
+                  mcip5/lucro.f90
+                  mcip5/mcipparm_mod.f90
+                  mcip5/metcro.f90
+                  mcip5/metdot.f90
+                  mcip5/moscro.f90
+                  mcip5/soicro.f90
+
+
+- Corrected bug in setting land use category names in MCIP for USGS24 + lakes.
+
+  Changed files:  mcip5/getluse.f90
+                  mcip5/lucats_mod.f90
+
+
+- Enabled hybrid option for vertical coordinate in WRF.  Was already coded, but
+  was commented out.  Changed condition to enable processing for the hybrid
+  vertical coordinate.
+
+  Changed files:  mcip5/alloc_met.f90
+                  mcip5/alloc_x.f90
+                  mcip5/init_met.f90
+                  mcip5/init_x.f90
+                  mcip5/metvars2ctm.f90
+                  mcip5/rdwrfem.f90
+
+
+- Removed support for MM5v3 input.
+
+  Changed files:  mcip5/alloc_ctm.f90
+                  mcip5/alloc_met.f90
+                  mcip5/alloc_x.f90
+                  mcip5/blddesc.f90
+                  mcip5/dealloc_ctm.f90
+                  mcip5/dealloc_met.f90
+                  mcip5/dealloc_x.f90
+                  mcip5/files_mod.f90
+                  mcip5/getmet.f90
+                  mcip5/gridout.f90
+                  mcip5/groutcom_mod.f90
+                  mcip5/init_met.f90
+                  mcip5/init_x.f90
+                  mcip5/metcro.f90
+                  mcip5/metinfo_mod.f90
+                  mcip5/metvars_mod.f90
+                  mcip5/metvars2ctm.f90
+                  mcip5/mcip.f90
+                  mcip5/pblsup.f90
+                  mcip5/rdwrfem.f90
+                  mcip5/readnml.f90
+                  mcip5/setgriddefs.f90
+                  mcip5/setup.f90
+                  mcip5/setup_wrfem.f90
+                  mcip5/statflds.f90
+                  mcip5/xvars_mod.f90
+                  mcip5/Makefile
+                  mcip5/run_mcip.csh
+
+  Deleted files:  mcip5/cori.f90
+                  mcip5/getgist.f90
+                  mcip5/getversion.f90
+                  mcip5/mm5v3opts.f90
+                  mcip5/rdmm5v3.f90
+                  mcip5/refstate.f90
+                  mcip5/sat2mcip_mod.f90
+                  mcip5/setup_mm5v3.f90
+                  mcip5/readter.f90
+                  mcip5/vertnhy.f90
+
+
+- Changed fill value for convective rainfall when "no cumulus parameterization"
+  was used from -1 to a large negative number to prevent inadvertent use in
+  CCTM and post-processing.
+
+  Changed files:  mcip5/metvars2ctm.f90
+
+
+- Corrected error in computing precipitation amounts when the tipping bucket
+  is used and less than 0.5 mm of precipitation accumulated during the same
+  hour that the bucket tips; corrects erroneous precipitation spikes.
+  Corrected error in array mapping for precipitation on initial time step in
+  the outermost row and column (dummy cells not used by CMAQ).
+
+  Changed files:  mcip5/rdwrfem.f90
+
+
+- Allowed WRFv4.0+ input to be used.
+
+  Changed file:   mcip5/setup.f90
+
+
+- Modified criteria to determine whether incremental precipitation is available
+  in WRF output.  WRFv4.0 allows header variable PREC_ACC_DT to appear even
+  if the accompanying precipitation fields are not in the output.
+
+  Changed file:   mcip5/setup_wrfem.f90
+
+
+- Moved parsing and processing of output fields on the CCTM grid to routines
+  separated from the output functions.
+
+  Changed files:  mcip5/Makefile
+                  mcip5/gridout.f90
+                  mcip5/mcip.f90
+
+  Deleted files:  mcip5/lucro.f90
+                  mcip5/metcro.f90
+                  mcip5/metdot.f90
+                  mcip5/moscro.f90
+                  mcip5/soilcro.f90
+
+  New files:      mcip5/ctmproc.f90
+                  mcip5/gridproc.f90
+                  mcip5/ctmout.f90
+                  mcip5/outcm3io.f90
+                  mcip5/outgm3io.f90
+                  mcip5/outncf.f90
+                  mcip5/outncfglobal.f90
+
+
+- Added flag (IFRCURB) to determine if fraction of urban area is obtained from
+  an urban canopy model in WRF.
+
+  Changed files:  mcip5/gridproc.f90
+                  mcip5/mcipparm_mod.f90
+                  mcip5/setup_wrfem.f90
+
+
+- Added runtime option to choose output format.
+
+  Changed files:  mcip5/Makefile
+                  mcip5/close_files.f90
+                  mcip5/ctmout.f90
+                  mcip5/files_mod.f90
+                  mcip5/gridout.f90
+                  mcip5/mcipparm_mod.f90
+                  mcip5/readnml.f90
+
+  New files:      mcip5/outcm3io.f90
+                  mcip5/outgm3io.f90
+                  mcip5/outglog.f90
+                  mcip5/outclog.f90
+                  mcip5/outncf.f90
+                  mcip5/outncfglobal.f90
+
+
+- Updated to identify physics options from WRFv4.0 and WRFv4.1.
+
+  Changed file:   mcip5/wrfemopts.f90
+
+
+- Removed layer collapsing.
+
+  Changed files:  mcip5/ctmproc.f90
+                  mcip5/mcipparm_mod.f90
+                  mcip5/readnml.f90
+                  mcip5/setup_wrfem.f90
+                  mcip5/Makefile
+                  mcip5/run_mcip.csh
+
+  Deleted files:  mcip5/collapx.f90
+
+
+- Updated metadata descriptions for JACOBF, JACOBM, DENSA_J, and WWIND.
+
+  Changed files:  mcip5/init_ctm.f90
+
+
+- Added 7 new 2D variables to the output if the Pleim-Xiu land-surface model
+  is run in WRFv4.1.  These variables can be used to improve simulation of dust
+  in CCTM.  LAI_PX replaces LAI in the output, and the following 6 variables
+  are added: WSAT_PX, WFC_PX, WWLT_PX, CSAND_PX, FMSAND_PX, and CLAY_PX.
+
+  Added 4 optional 3D variables with Kain-Fritsch convective parameterization
+  scheme with radiative feedbacks on.  These variables can enhance cloud
+  representation in CCTM.  The variables include: QC_CU, QI_CU, CLDFRA_DP, and
+  CLDFRA_SH.
+
+  Changed files:  mcip5/alloc_ctm.f90
+                  mcip5/alloc_met.f90
+                  mcip5/alloc_x.f90
+                  mcip5/ctmproc.f90
+                  mcip5/ctmvars_mod.f90
+                  mcip5/dealloc_ctm.f90
+                  mcip5/dealloc_met.f90
+                  mcip5/dealloc_x.f90
+                  mcip5/init_ctm.f90
+                  mcip5/init_met.f90
+                  mcip5/init_x.f90
+                  mcip5/mcipparm_mod.f90
+                  mcip5/metvars2ctm.f90
+                  mcip5/metvars_mod.f90
+                  mcip5/outcm3io.f90
+                  mcip5/rdwrfem.f90
+                  mcip5/setup_wrfem.f90
+                  mcip5/setgriddefs.f90
+                  mcip5/xvars_mod.f90
+
+
+- Modified calculations of the total Jacobian (Jacobian divided by the square
+  of the map scale factors) to eliminate unnecessary multiplication and division
+  by density.
+
+  Changed files:  mcip5/ctmproc.f90
+
+
+- Commensurate with removing support for MM5, changed default 3D winds output
+  to be on the Arakawa-C staggering (like CCTM) instead of on the Arakawa-B
+  staggering.  In METDOT3D, now the default output will be UWINDC and VWINDC
+  instead of UWIND and VWIND.  Instead of allowing UWINDC and VWINDC to be
+  optional via the runtime switch, LUVCOUT, the runtime switch is renamed
+  LUVBOUT, and the optional variables are UWIND and VWIND.  The switch remains
+  "on" by default.
+
+  Changed files:  mcip5/alloc_ctm.f90
+                  mcip5/ctmproc.f90
+                  mcip5/init_ctm.f90
+                  mcip5/mcipparm_mod.f90
+                  mcip5/readnml.f90
+                  mcip5/setgriddefs.f90
+                  mcip5/run_mcip.csh
+
+
+- Updated release stamp.
+
+  Changed files:  mcip4/mcipparm_mod.f90
+
+--------------------------------------------------------------------------------
+
+MCIP Version 4.5 (16 March 2018)
+
+- Corrected error in calculation of dot-point latitude and longitude for polar
+  steroegraphic WRF.
+
+  Changed files:  mcip4/rdwrfem.f90
+
+
+- Refined calculation of interval between WRF output times to account for
+  small drifts when advection time steps do not fall exactly on the hour.
+
+  Changed files:  mcip4/mcipparm_mod.f90
+                  mcip4/rdwrfem.f90
+                  mcip4/setgriddefs.f90
+
+
+- Corrected error in print statement for CLDFRA in the log file.
+
+  Changed files:  mcip4/rdwrfem.f90
+
+
+- Corrected error in print statement and comment for Monin-Obukhov length from
+  the Pleim-Xiu land-surface model in WRF.  Print statement and comment
+  erroneously attributed MOL to ACM2 PBL scheme.
+
+  Changed files:  mcip4/pblsup.f90
+                  mcip4/setgriddefs.f90
+
+
+- Updated options for compiling with Intel Fortran by eliminating the need for
+  the IMF library. Reversed the order of loading netcdff and netcdf so
+  the netCDF Fortran library is loaded first for all compilers.
+
+  Changed files:  mcip4/Makefile
+
+
+- Added snow height (SNOWH) to METCRO2D output.
+
+  Changed files:  mcip4/alloc_ctm.f90
+                  mcip4/alloc_met.f90
+                  mcip4/alloc_x.f90
+                  mcip4/dealloc_ctm.f90
+                  mcip4/dealloc_met.f90
+                  mcip4/dealloc_x.f90
+                  mcip4/init_met.f90
+                  mcip4/init_x.f90
+                  mcip4/mcoutcom_mod.f90
+                  mcip4/metcro.f90
+                  mcip4/metvars_mod.f90
+                  mcip4/metvars2ctm.f90
+                  mcip4/rdwrfem.f90
+                  mcip4/xvars_mod.f90
+
+
+- Changed initial value for MET_PCP_INCR from real to integer to align with
+  type specified for the variable.
+
+  Changed files:  mcip4/setup_mm5v3.f90
+
+
+- Removed unused variables.
+
+  Changed files:  mcip4/sat2mcip_mod.f90
+
+
+- Added capability to properly process PURB when the 21-category MODIS land use
+  is used in WRF.  Corrected an internal list for the 21-category MODIS for
+  the lake category.
+
+  Changed files:  mcip4/getluse.f90
+                  mcip4/luvars_mod.f90
+
+
+- Created a minumum value for rainfall in order to avoid underflow condition.
+
+  Changed files:  mcip4/rdwrfem.f90
+
+
+- Removed superfluous variables METROW and METCOL.
+
+  Changed files:  mcip4/mcipparm_mod.f90
+                  mcip4/sat2mcip_mod.f90
+                  mcip4/setgriddefs.f90
+
+
+- Added support for hybrid vertical coordinate in WRF output.
+  Disabled the effects on the Jacobian pending additional testing and
+  modifications within CMAQ.
+
+  Changed files:  mcip4/alloc_met.f90
+                  mcip4/alloc_x.f90
+                  mcip4/dealloc_met.f90
+                  mcip4/dealloc_x.f90
+                  mcip4/init_met.f90
+                  mcip4/init_x.f90
+                  mcip4/metvars_mod.f90
+                  mcip4/metvars2ctm.f90
+                  mcip4/rdwrfem.f90
+                  mcip4/setup_wrfem.f90
+                  mcip4/xvars_mod.f90
+
+
+- Added coefficient for spectral nudging of moisture to metadata.
+
+  Changed file:   mcip4/blddesc.f90
+
+
+- Changed print statement preceding the printing of metadata in the log file.
+
+  Changed file:   mcip4/mcip.f90
+
+
+- Added capability to read and process data from the NOAH Mosaic land-surface
+  model in WRF via MCIP.
+
+  Changed files:  mcip4/alloc_ctm.f90
+                  mcip4/alloc_met.f90
+                  mcip4/alloc_x.f90
+                  mcip4/dealloc_ctm.f90
+                  mcip4/dealloc_met.f90
+                  mcip4/dealloc_x.f90
+                  mcip4/getluse.f90
+                  mcip4/files_mod.f90
+                  mcip4/init_met.f90
+                  mcip4/init_x.f90
+                  mcip4/mcip.f90
+                  mcip4/mcipparm_mod.f90
+                  mcip4/metgrid2ctm.f90
+                  mcip4/metvars_mod.f90
+                  mcip4/metvars2ctm.f90
+                  mcip4/pblsup.f90
+                  mcip4/rdwrfem.f90
+                  mcip4/run_mcip.csh
+                  mcip4/setgriddefs.f90
+                  mcip4/setup_mm5v3.f90
+                  mcip4/setup_wrfem.f90
+                  mcip4/wrf_netcdf_mod.f90
+                  mcip4/wrfemopts.f90
+                  mcip4/xvars_mod.f90
+
+  New files:      mcip4/comheader_mos.f90
+                  mcip4/getpsih.f90
+                  mcip4/moscro.f90
+                  mcip4/mosoutcom_mod.f90
+
+
+- Removed unnecessary variable MAXLUC and replaced it with existing variable
+  NUMMETLU.
+
+  Changed files:  mcip4/alloc_x.f90
+                  mcip4/mcipparm_mod.f90
+
+
+- Created new M3 I/O API output file for data within soil layers.
+
+  Changed files:  mcip4/alloc_ctm.f90
+                  mcip4/alloc_met.f90
+                  mcip4/alloc_x.f90
+                  mcip4/comheader.f90
+                  mcip4/dealloc_ctm.f90
+                  mcip4/dealloc_met.f90
+                  mcip4/dealloc_x.f90
+                  mcip4/files_mod.f90
+                  mcip4/init_met.f90
+                  mcip4/init_x.f90
+                  mcip4/mcip.f90
+                  mcip4/metvars_mod.f90
+                  mcip4/metvars2ctm.f90
+                  mcip4/rdwrfem.f90
+                  mcip4/run_mcip.csh
+                  mcip4/xvars_mod.f90
+
+  New files:      mcip4/comheader_soi.f90
+                  mcip4/soicro.f90
+                  mcip4/soioutcom_mod.f90
+
+
+- Created new M3 I/O API output file for fractional land use data.
+
+  Changed files:  mcip4/alloc_ctm.f90
+                  mcip4/dealloc_ctm.f90
+                  mcip4/mcip.f90
+
+  New files:      mcip4/comheader_lufrac.f90
+                  mcip4/lucro.f90
+                  mcip4/luoutcom_mod.f90
+
+
+- Prevent MCIP from using meteorology initialization time period.
+
+  Changed file:   mcip4/setgriddefs.f90
+
+
+- Updated release stamp.
+
+  Changed files:  mcip4/mcipparm_mod.f90
+
+--------------------------------------------------------------------------------
+
+MCIP Version 4.4 (23 June 2017)
+
+- Changed name of run script to "run_mcip.csh" and changed names of MCIP output
+  files referenced in the script to have the extension ".nc" for consistency
+  with other changes in the CMAQ system.
+
+  New file:       mcip4/run_mcip.csh
+
+  Deleted file:   mcip4/run.mcip
+
+
+- Made minor changes related to WRF implementation of MODIS land use with
+  category 21 representing "lake".
+
+  Changed files:  mcip4/rdwrfem.f90
+                  mcip4/resistcalc.f90
+                  mcip4/setup_wrfem.f90
+
+
+- Corrected error in the calculation of 10-m wind speed from WRF simulations.
+  Previous version inadvertently used longitude from center of the domain
+  instead of the reference longitude for the projection.  Should not affect
+  CMAQ simulations because WDIR10 is not used.
+
+  Changed files:  mcip4/pblsup.f90
+
+
+- Refined coding to increase robustness under different compilers.
+
+  Changed files:  mcip4/gridout.f90
+
+
+- Changed reference to WRF variable for fraction of urban area from FRC_URB
+  to FRC_URB2D to be consistent with its usage in WRF.
+
+  Changed files:  mcip4/rdwrfem.f90
+
+
+- Updated metadata for new physics options in WRFv3.8, WRFv3.8.1, and WRFv3.9.
+
+  Changed files:  mcip4/wrfemopts.f90
+
+
+- Now determine whether the hybrid vertical coordinate was used in WRF; the
+  option is available as of WRFv3.9.  Currently disable option to use MCIP
+  and CMAQ with hybrid vertical coordinate until additional modifications
+  and testing are performed.
+
+  Changed files:  mcip4/metinfo_mod.f90
+                  mcip4/setgriddefs.f90
+                  mcip4/setup_mm5v3.f90
+                  mcip4/setup_wrfem.f90
+
+
+- Updated release stamp.
+
+  Changed files:  mcip4/mcipparm_mod.f90
+
+--------------------------------------------------------------------------------
+
+MCIP Version 4.3 (6 November 2015)
+
+- Updated to accommodate optional lake category in WRF USGS and MODIS land use
+  classifications.  Moved definitions of land use indices from getluse.f90 to
+  setup_wrfem.f90 and setup_mm5v3.f90 because indices for water, ice, lake, and
+  urban are global variables in WRF output header.
+
+  Changed files:  mcip4/getluse.f90
+                  mcip4/setup_mm5v3.f90
+                  mcip4/setup_wrfem.f90
+
+
+- Corrected error-handling for format 9400 and in four places that of the code
+  that would have still worked with the "old" error-handling format.
+
+  Changed files:  mcip4/rdwrfem.f90
+
+
+- Removed requirement that fractional land use field (FRC_URB) is part of
+  WRF output when the urban canopy model is used.
+
+  Changed files:  mcip4/getluse.f90
+                  mcip4/gridout.f90
+                  mcip4/rdwrfem.f90
+
+
+- Added 3D cloud fraction to METCRO3D output.  This field is only created when
+  3D cloud fraction from WRF is exclusively comprised of resolved cloud.
+
+  Changed files:  mcip4/alloc_ctm.f90
+                  mcip4/alloc_met.f90
+                  mcip4/alloc_x.f90
+                  mcip4/dealloc_ctm.f90
+                  mcip4/dealloc_met.f90
+                  mcip4/dealloc_x.f90
+                  mcip4/init_met.f90
+                  mcip4/init_x.f90
+                  mcip4/mcipparm_mod.f90
+                  mcip4/mcoutcom_mod.f90
+                  mcip4/metcro.f90
+                  mcip4/metvars_mod.f90
+                  mcip4/metvars2ctm.f90
+                  mcip4/rdwrfem.f90
+                  mcip4/setgriddefs.f90
+                  mcip4/setup_mm5v3.f90
+                  mcip4/setup_wrfem.f90
+                  mcip4/xvars_mod.f90
+
+
+- Updated metadata for new physics options in WRFv3.6, WRFv3.6.1, and WRFv3.7.
+
+  Changed files:  mcip4/wrfemopts.f90
+
+
+- Changed latent heat flux from QFX to LH to be consistent with variable name
+  in WRF and WRF-CMAQ coupled model.  Affects variable name in METCRO2D and
+  all local variable names.
+
+  Changed files:  mcip4/alloc_ctm.f90
+                  mcip4/alloc_met.f90
+                  mcip4/alloc_x.f90
+                  mcip4/dealloc_ctm.f90
+                  mcip4/dealloc_met.f90
+                  mcip4/dealloc_x.f90
+                  mcip4/init_met.f90
+                  mcip4/init_x.f90
+                  mcip4/mcoutcom_mod.f90
+                  mcip4/metcro.f90
+                  mcip4/metvars_mod.f90
+                  mcip4/metvars2ctm.f90
+                  mcip4/pblsup.f90
+                  mcip4/rdmm5v3.f90
+                  mcip4/rdwrfem.f90
+                  mcip4/xvars_mod.f90
+
+
+- Recompute Monin-Obukhov length if PX is used in WRF because local MOL
+  in ACM2 on the WRF time step is not actually passed to WRF output.  Makes
+  MOL usage in CMAQ consistent with other on-time-step calculations in WRF.
+  This is done only when the Pleim-Xiu land-surface model is used in WRF.
+
+  Changed files:  mcip4/alloc_met.f90
+                  mcip4/alloc_x.f90
+                  mcip4/const_pbl_mod.f90
+                  mcip4/dealloc_met.f90
+                  mcip4/dealloc_x.f90
+                  mcip4/init_met.f90
+                  mcip4/init_x.f90
+                  mcip4/mcipparm_mod.f90
+                  mcip4/metvars_mod.f90
+                  mcip4/metvars2ctm.f90
+                  mcip4/pblsup.f90
+                  mcip4/rdwrfem.f90
+                  mcip4/setgriddefs.f90
+                  mcip4/setup_mm5v3.f90
+                  mcip4/setup_wrfem.f90
+                  mcip4/xvars_mod.f90
+
+
+- When Pleim-Xiu land-surface model is used in WRF, realign soil categories
+  so they match WRF documentation and for consistency when used in the dust
+  and bidi models in CMAQ.  (This function has been commented out in MCIPv4.3,
+  and is reserved for future use.)
+
+  Changed files:  mcip4/Makefile
+                  mcip4/rdwrfem.f90
+
+  New file:       mcip4/detangle_soil_px.f90
+
+
+- Changed IF/THEN conditional to remove segmentation fault triggered by some
+  Fortran compilers.
+
+  Changed file:   mcip4/getluse.f90
+
+
+- Changed WRITE statements for printing sampled data to log file to eliminate
+  warning messages.
+
+  Changed files:  mcip4/metcro.f90
+                  mcip4/metdot.f90
+                  mcip4/rdwrfem.f90
+
+
+- Updated suite of debug options associated with various compilers.
+
+  Changed file:   mcip4/Makefile
+
+
+- The following output variables in METCRO2D are now deprecated:
+
+    cloud fraction (CFRAC)
+    cloud top (CLDT)
+    cloud bottom (CLDB)
+    liquid water content (WBAR)
+
+  The default CMAQ no longer uses these fields,  and they will be removed
+  from METCRO2D in the next release of MCIP.
+
+
+- Updated release stamp.
+
+  Changed files:  mcip4/mcipparm_mod.f90
+
+
 --------------------------------------------------------------------------------
 
 MCIP Version 4.2 (23 August 2013)

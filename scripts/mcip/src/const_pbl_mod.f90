@@ -29,14 +29,15 @@ MODULE const_pbl
 !           20 Sep 2001  Converted to free-form f90.  (T. Otte)
 !           09 Apr 2007  Added IMPLICIT NONE.  (T. Otte)
 !           07 Sep 2011  Updated disclaimer.  (T. Otte)
+!           21 Aug 2015  Added variables from WRF/ACM2 to support updated
+!                        calculation of Monin-Obukhov length within MCIP, which
+!                        allows for "corrector" portion of predictor/corrector
+!                        equation to be used in CMAQ.  Removed unused variables
+!                        RICR, RIMAX, RIMIN, ALAMDAO, CH, ANEUT, BNEUT, ZREF,
+!                        PBLMAX, PBLMIN, and SIMILIM.  (T. Spero)
 !-------------------------------------------------------------------------------
 
   IMPLICIT NONE
-
-  ! Limit at which similarity theory is allowed to ensure ( HPBL/Z0 >= 125 )
-
-  REAL,          PARAMETER     :: similim = 0.008
-
 
   ! Surface layer similarity
 
@@ -65,31 +66,15 @@ MODULE const_pbl
   REAL,          PARAMETER     :: pro   =  0.95
 
 
-  ! Limits on bulk Richardson number for surface layer similarity
-
-  REAL,          PARAMETER     :: ricr    =  0.25  ! critical Richardson num
-  REAL,          PARAMETER     :: rimax   =  0.70  ! max. bulk Richardson num
-  REAL,          PARAMETER     :: rimin   = -4.75  ! min. bulk Richardson num
   REAL,          PARAMETER     :: amolmin =  1.25  ! min allowed 1.0/ABS(MOL)
 
 
-  ! Boundary layer theory
+  ! Constants used by PBLSUP that are consistent with those used in WRF/ACM2
+  ! (adapted from WRF's module_model_constants.f90 as of WRFV3.7).
 
-  REAL,          PARAMETER     :: alamdao = 0.07
-  REAL,          PARAMETER     :: ch      = 0.80
-  REAL,          PARAMETER     :: aneut   = 1.70
-  REAL,          PARAMETER     :: bneut   = 4.50
-
-
-  ! Reference height at which log wind profile is definitely satisfied
-
-  REAL,          PARAMETER     :: zref = 10.0  ! meters
-
-
-  ! The way we estimate emissions requires PBL ht. at least 50 m to
-  ! have reasonable distributions of concentrations.  DWB (NOV 07, 97)
-
-  REAL,          PARAMETER     :: pblmax     = 5000.0   ! [m]
-  REAL,          PARAMETER     :: pblmin     =   50.0   ! [m]
+  REAL,          PARAMETER     :: r_d     = 287.0
+  REAL,          PARAMETER     :: r_v     = 461.6
+  REAL,          PARAMETER     :: cp      = 7.0 * r_d / 2.0
+  REAL,          PARAMETER     :: ep_1    = r_v / r_d - 1.0
 
 END MODULE const_pbl

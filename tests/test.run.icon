@@ -33,7 +33,7 @@
  setenv EXECUTION_ID $EXEC
 
 #> vertical layer defn
- setenv LAYER_FILE $M3DATA/mcip/METCRO3D_mcip-test
+ setenv LAYER_FILE $M3DATA/mcip/METCRO3D_mcip-test.nc
 
 #> species defn
  setenv gc_matrix_nml ${BLD}/GC_$MECH.nml

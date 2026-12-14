@@ -33,8 +33,8 @@ export M3DATA="${TEST_OUTPUT_DIR}"
 
 # test that MCIP runs and produces non-zero output
 $TESTS_ROOT/test.run.mcip
-if [ ! -s "${TEST_OUTPUT_DIR}/mcip/GRIDBDY2D_mcip-test" ]; then
-  echo "FAILED: test.run.mcip - GRIDBDY2D_mcip-test not created or zero size"
+if [ ! -s "${TEST_OUTPUT_DIR}/mcip/GRIDBDY2D_mcip-test.nc" ]; then
+  echo "FAILED: test.run.mcip - GRIDBDY2D_mcip-test.nc not created or zero size"
   exit 1
 fi
 

@@ -71,6 +71,28 @@ SUBROUTINE pblsup
 !           07 Sep 2011  Updated disclaimer.  (T. Otte)
 !           03 Nov 2011  Added provision for calculating Monin-Obukhov length
 !                        when the sensible heat flux is 0.  (T. Otte)
+!           24 Aug 2015  Changed latent heat flux from QFX to LH.  Added
+!                        calculation of Monin-Obukhov length for WRF/ACM2 so
+!                        "corrector" part of predictor-corrector equation is
+!                        used here; MOL output by WRF for ACM2 is "predictor"
+!                        step.  MOL issue in WRF-CMAQ identified by H. Foroutan.
+!                        Changed exponent in WSTAR calculation to remove the 7th
+!                        decimal place to be consistent with the ACM2 use of
+!                        that exponent in WRF.  Eliminated local variable UST.
+!                        Changed Rd and Cp in calculation of CPAIR to match
+!                        value used by WRF (from 1004.67 to 1004.5); note that
+!                        both values differ from CPD used by CMAQ (in CONST.EXT)
+!                        and given in MCIP's const_mod.f90.  (T. Spero)
+!           17 Sep 2015  Changed IFMOLACM to IFMOLPX.  (T. Spero)
+!           01 Mar 2017  Corrected the reference longitude for the wind
+!                        direction calculation for both MM5 and WRF.  (T. Spero)
+!           16 Mar 2018  Corrected comment that attributed Monin-Obukhov length
+!                        to ACM2 rather than Pleim-Xiu LSM.  Added calculation
+!                        of mosaic aerodynamic resistance following method
+!                        suggested by P. Campbell, and ensuring protection for
+!                        resistances over water cells.  (T. Spero)
+!           26 Jun 2018  Now use netCDF tokens for missing data.  (T. Spero)
+!           14 Sep 2018  Removed support for MM5v3 input.  (T. Spero)
 !-------------------------------------------------------------------------------
 
   USE mcipparm
@@ -78,7 +100,6 @@ SUBROUTINE pblsup
   USE const
   USE const_pbl
   USE metinfo
-  USE m3utilio, ONLY: badval3
 
   IMPLICIT NONE
 
@@ -91,19 +112,24 @@ SUBROUTINE pblsup
   INTEGER                      :: k
   REAL                         :: lv
   REAL                         :: p2
+  REAL                         :: psih
   REAL                         :: ql1
+  REAL                         :: qst
   INTEGER                      :: r
   INTEGER                      :: rp1
   REAL,          PARAMETER     :: smallnum   = 1.0e-7
+  REAL                         :: thv1
+  REAL                         :: tmpvtcon
   REAL                         :: theta1
   REAL                         :: theta2
   REAL                         :: thetav1
+  REAL                         :: tst
   REAL                         :: tstv
   REAL                         :: u2
   REAL,    SAVE, ALLOCATABLE   :: ul         ( : )
   REAL                         :: ulev1
   REAL                         :: uns
-  REAL                         :: ust
+  REAL                         :: ustmos
   REAL                         :: vlev1
   REAL                         :: vns
   REAL                         :: wvflx
@@ -132,27 +158,11 @@ SUBROUTINE pblsup
        ( ABS(MAXVAL(xpbl))   < smallnum ) ) THEN  ! assume initialization period
 
     xwstar  (:,:) = 0.0
-    xmol    (:,:) = badval3   ! inverse taken in metcro.F
+    xmol    (:,:) = fillreal  ! inverse taken in metcro.F
 
     ! Compute 10-m wind speed and direction on scalar points.
 
-    IF ( met_model == 1 ) THEN  ! MM5: use native dot-point winds
-
-      DO c = 1, ncols_x
-        cp1 = c + 1
-        DO r = 1, nrows_x
-          rp1 = r + 1
-          uns = 0.25 * ( xuu_d(c,r,  1) + xuu_d(cp1,r,  1) +   &
-                         xuu_d(c,rp1,1) + xuu_d(cp1,rp1,1) )
-          vns = 0.25 * ( xvv_d(c,r,  1) + xvv_d(cp1,r,  1) +   &
-                         xvv_d(c,rp1,1) + xvv_d(cp1,rp1,1) )
-          xwspd10(c,r) = SQRT((uns * uns) + (vns * vns))
-          CALL wind (uns, vns, xwspd10(c,r), xwdir10(c,r),  &
-                     xlonc(c,r), met_x_centd, met_cone_fac)
-        ENDDO
-      ENDDO
-
-    ELSE IF ( met_model == 2 ) THEN  ! WRF: use native flux-point winds
+    IF ( met_model == 2 ) THEN  ! WRF: use native flux-point winds
 
       DO c = 1, ncols_x
         cp1 = c + 1
@@ -162,7 +172,7 @@ SUBROUTINE pblsup
           vns = 0.5 * ( xvv_t(c,r,1) + xvv_t(c,rp1,1) )
           xwspd10(c,r) = SQRT((uns * uns) + (vns * vns))
           CALL wind (uns, vns, xwspd10(c,r), xwdir10(c,r),  &
-                     xlonc(c,r), met_x_centd, met_cone_fac)
+                     xlonc(c,r), met_proj_clon, met_cone_fac)
         ENDDO
       ENDDO
 
@@ -188,31 +198,7 @@ SUBROUTINE pblsup
 
         ! Compute wind speed profile on scalar points.
 
-        IF ( met_model == 1 ) THEN  ! MM5: use native dot-point winds
-
-          DO k = 1, metlay
-
-            uns = 0.25 * ( xuu_d(c,r,  k) + xuu_d(cp1,r,  k) +   &
-                           xuu_d(c,rp1,k) + xuu_d(cp1,rp1,k) )
-
-            vns = 0.25 * ( xvv_d(c,r,  k) + xvv_d(cp1,r,  k) +   &
-                           xvv_d(c,rp1,k) + xvv_d(cp1,rp1,k) )
-
-            ul(k) = MAX( 0.5, SQRT( (uns * uns) + (vns * vns) ) )
-
-            IF ( k == 1 ) THEN
-              IF ( ifw10m ) THEN
-                ulev1 = xu10(c,r)  ! 10-m wind components already on scalar pts
-                vlev1 = xv10(c,r)
-              ELSE
-                ulev1 = uns
-                vlev1 = vns
-              ENDIF
-            ENDIF
-
-          ENDDO
-
-        ELSE IF ( met_model == 2 ) THEN  ! WRF: use native flux-point winds
+        IF ( met_model == 2 ) THEN  ! WRF: use native flux-point winds
 
           DO k = 1, metlay
 
@@ -238,17 +224,17 @@ SUBROUTINE pblsup
         ! Estimate near-surface variables.
 
         ql1    = xwvapor(c,r,1)
-        cpair  = 1004.67 * (1.0 + 0.84 * ql1)   ! [J / kg K]
+        cpair  = cp * (1.0 + 0.84 * ql1)   ! [J / kg K]
         hfx    = -xhfx(c,r) / (xdensam(c,r,1) * cpair)
-        ust    = xustar(c,r)
         theta1 = xtempm(c,r,1) * (100000.0/xpresm(c,r,1))**0.286
 
-        ! Calculate Monin-Obukhov length if unavailable in input meteorology.
+        ! Calculate Monin-Obukhov length if unavailable in input meteorology,
+        ! except if missing from WRF/P-X simulation...which is done, below.
 
-        IF ( .NOT. ifmol ) THEN
+        IF ( .NOT. ifmol .AND. .NOT. ifmolpx ) THEN
           thetav1   = theta1 * (1.0 + ep1 * ql1)            
           lv        = lv0 - dlvdt * (xtempg(c,r) -  stdtemp) 
-          wvflx     = xqfx(c,r) / lv
+          wvflx     = xlh(c,r) / lv
           tstv      = ( hfx * (1.0 + ep1 * ql1) +  &
                         (ep1 * theta1 * wvflx)/xdensam(c,r,1) ) / xustar(c,r)
           IF ( ABS(tstv) > 0.000001 ) THEN
@@ -259,21 +245,32 @@ SUBROUTINE pblsup
           ENDIF
         ENDIF
 
-        xmol(c,r) = SIGN( MAX(ABS(xmol(c,r)), amolmini), xmol(c,r) )
+        ! Recalculate Monin-Obukhov length when ACM2 PBL is used in WRF.
+        ! MOL output by WRF is the "predictor" from the predictor-corrector
+        ! equation.  Recalculation here uses algorithms and constants from
+        ! WRF phys/module_bl_acm.f90 and share/module_model_constants.f90
+        ! as of WRFv3.7.
 
-        ! Ensure that PBL heights from the Mellor-Yamada Eta PBL scheme in MM5
-        ! are set to a minimum of the height of the lowest model layer to ensure
-        ! that very small values and negative values are not used by CMAQ.
-
-        IF ( ( met_model == 1 ) .AND. ( met_pbl == 4 ) ) THEN  ! M-Y Eta PBL
-          xpbl(c,r) = MAX( xpbl(c,r), x3htf(c,r,1) )
+        IF ( ifmolpx ) THEN
+          tmpvtcon = 1.0 + ep_1 * ql1
+          tst      = hfx / xustar(c,r)
+          qst      = -xqfx(c,r) / (xustar(c,r) * xdensam(c,r,1))
+          thv1     = tmpvtcon * xtheta(c,r,1)
+          tstv     = tst*tmpvtcon + thv1*ep_1*qst
+          IF ( ABS(tstv) < 1.0e-6 ) THEN
+            tstv = SIGN( 1.0e-6, tstv )
+          ENDIF
+          xmol(c,r) = thv1 * xustar(c,r) * xustar(c,r) / (vkar * grav * tstv)
         ENDIF
 
-        ! Need to supply PBL height when Blackadar, MRF, or Gayno-Seaman PBL
-        ! schemes in MM5 suggest PBL height of 0.0.  (Blackadar and MRF regimes
-        ! 1 and 2, and G-S regime 1.)  Also need to specify PBL height for
-        ! schemes in WRF when it is input as lower than the height of the
-        ! lowest mid-layer.
+        ! Limit MOL.
+        ! (Note that this is not part of ACM2 in WRF, but per J. Pleim,
+        ! we will apply it for all MOL coming out of MCIP.  TLS 24 Aug 2015)
+
+        xmol(c,r) = SIGN( MAX(ABS(xmol(c,r)), amolmini), xmol(c,r) )
+
+        ! Need to specify PBL height for schemes in WRF when it is input
+        ! as lower than the height of the lowest mid-layer.
 
         IF ( xpbl(c,r) <= x3htm(c,r,1) ) THEN
           CALL getpblht (c, r, ul)
@@ -286,12 +283,12 @@ SUBROUTINE pblsup
         ! directional shear assumed between layer-1 and surface).
 
         CALL wind (ulev1, vlev1, xwspd10(c,r), xwdir10(c,r),  &
-                   xlonc(c,r), met_x_centd, met_cone_fac)
+                   xlonc(c,r), met_proj_clon, met_cone_fac)
 
         IF ( .NOT. ifw10m ) THEN
           ztemp = 10.0  ! [m]
           CALL sfclayer (theta1, theta2, ul(1), u2, x3htm(c,r,1), ztemp,  &
-                         hfx, ust, xmol(c,r))
+                         hfx, xustar(c,r), xmol(c,r))
           xwspd10(c,r) = u2
         ENDIF
 
@@ -300,7 +297,7 @@ SUBROUTINE pblsup
           p2    = xpresm(c,r,1) + grav * xdensam(c,r,1) * (x3htm(c,r,1) - ztemp)
 
           CALL sfclayer (theta1, theta2, ul(1), u2, x3htm(c,r,1), ztemp,  &
-                         hfx, ust, xmol(c,r))
+                         hfx, xustar(c,r), xmol(c,r))
 
           xtemp2(c,r) = theta2 * (p2 / 100000.0)**0.286
         ENDIF
@@ -309,7 +306,7 @@ SUBROUTINE pblsup
 
         IF ( xmol(c,r) < 0.0 ) THEN
           xwstar(c,r) = xustar(c,r) * ( xpbl(c,r) /   & 
-                        ( vkar * ABS( xmol(c,r) ) ) )**0.3333333
+                        ( vkar * ABS( xmol(c,r) ) ) )**0.333333
         ELSE
           xwstar(c,r) = 0.0
         ENDIF
@@ -332,6 +329,44 @@ SUBROUTINE pblsup
 
   IF ( .NOT. ifresist ) THEN
     CALL resistcalc
+  ENDIF
+
+!-------------------------------------------------------------------------------
+! If NOAH Mosaic was used in WRF and the necessary variables were available in
+! WRF output, compute aerodynamic resistance in each mosaic land use category.
+! Method below was suggested by P. Campbell and is consistent with STAGE
+! deposition in CMAQv5.3+.
+!-------------------------------------------------------------------------------
+
+  IF ( ifmosaic ) THEN
+
+    DO c = 1, ncols_x
+      DO r = 1, nrows_x
+
+        IF ( ( NINT(xlwmask(c,r)) == 0 ) .OR.  &
+             ( NINT(xdluse(c,r))  == met_lu_ice ) ) THEN  ! water or ice
+
+          xrs_mos(c,r,:) = fillreal ! inverse taken in moscro.f90, will be 0.0
+          xra_mos(c,r,:) = fillreal ! inverse taken in moscro.f90, will be 0.0
+
+        ELSE
+
+          DO k = 1, nummosaic
+            ustmos = xustar(c,r) * SQRT( LOG(x3htm(c,r,1) / xzruf(c,r)) /  &
+                                         LOG(x3htm(c,r,1) / xznt_mos(c,r,k)) )
+
+            CALL getpsih (x3htm(c,r,1), xznt_mos(c,r,k), ustmos, xmol(c,r),  &
+                          psih)
+
+            xra_mos(c,r,k) = pro * (LOG(x3htm(c,r,1)/xznt_mos(c,r,k))-psih) /  &
+                             (vkar * ustmos)
+          ENDDO
+
+        ENDIF
+
+      ENDDO
+    ENDDO
+
   ENDIF
 
 END SUBROUTINE pblsup

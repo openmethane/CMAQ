@@ -120,14 +120,56 @@ SUBROUTINE setup_wrfem (cdfid, ctmlays)
 !                        use classification as "NLCD40".  Added alternate name
 !                        for 50-category 2001 NLCD-MODIS land use classification
 !                        as "NLCD50".  (T. Otte)
+!           26 Nov 2014  Added reads of ice, lake, and urban land use indices,
+!                        and moved those definitions from getluse.f90 to this
+!                        routine.  (T. Spero)
+!           10 Apr 2015  Determine if 3D cloud fraction is part of WRF output
+!                        and if it represents resolved clouds.  Fill new logical
+!                        variable IFCLD3D appropriately so that if resolved
+!                        cloud fraction is available, it will be passed through
+!                        in output.  (T. Spero)
+!           21 Aug 2015  Added flag to capture whether ACM2 was run so that
+!                        Monin-Obukhov length can be recalculated following
+!                        the "corrector" part of the predictor-corrector in
+!                        WRF/ACM2.  (T. Spero)
+!           17 Sep 2015  Changed IFMOLACM to IFMOLPX.  (T. Spero)
+!           21 Apr 2017  Added MODIS category 21 as "Lake".  (T. Spero)
+!           23 Jun 2017  Added a check for WRF's hybrid vertical coordinate
+!                        in WRFv3.9 and beyond.  Currently disabled MCIP when
+!                        that coordinate is detected.  To be implemented in
+!                        a later release of MCIP.  (T. Spero)
+!           09 Feb 2018  Added support for hybrid vertical coordinate in WRF
+!                        output.  Added capability to read and process data
+!                        from the NOAH Mosaic land-surface model.  (T. Spero)
+!           26 Jun 2018  Changed name of module with netCDF IO to broaden its
+!                        usage.  Now use netCDF tokens for missing data.
+!                        (T. Spero)
+!           14 Sep 2018  Removed support for MM5v3 input.  (T. Spero)
+!           23 Nov 2018  Modify criteria to determine whether incremental
+!                        precipitation is available in WRF output.  WRFv4.0
+!                        allows header variable PREC_ACC_DT to appear even if
+!                        the accompanying precipitation fields are not in the
+!                        output.  (T. Spero)
+!           14 Dec 2018  Added flag (IFRCURB) to determine if fraction of urban
+!                        area is obtained from urban canopy model.  (T. Spero)
+!           10 May 2019  Removed layer collapsing.  (T. Spero)
+!           18 Jun 2019  Added a flag (IFPXWRF41) to determine of new surface
+!                        variables with PX LSM are available to improve dust
+!                        simulation in CCTM.  Added a flag (IFCURADFDBK) to
+!                        indicate if the convective scheme included radiative
+!                        feedbacks.  Added a flag (IFKFRADEXTRAS) for extra
+!                        variables available with KF convective scheme with
+!                        radiative feedbacks.  (T. Spero)
+!           07 Nov 2019  Expanded options to allow for surface analysis
+!                        nudging option 2 (FASDAS), which has been available
+!                        since WRFv3.8.  (T. Spero)
 !-------------------------------------------------------------------------------
 
   USE metinfo
   USE date_pack
   USE mcipparm
   USE files
-  USE m3utilio, ONLY: badval3
-  USE wrf_netcdf
+  USE netcdf_io
   USE const, ONLY: pi180
   USE netcdf
 
@@ -136,7 +178,7 @@ SUBROUTINE setup_wrfem (cdfid, ctmlays)
   INTEGER     ,       INTENT(IN)    :: cdfid
   INTEGER                           :: cdfid2
   INTEGER                           :: cdfidg
-  REAL,               INTENT(INOUT) :: ctmlays    ( maxlays )
+  REAL,               INTENT(OUT)   :: ctmlays    ( maxlays )
   CHARACTER(LEN=19)                 :: date_init
   CHARACTER(LEN=19)                 :: date_start
   INTEGER                           :: dimid
@@ -150,6 +192,7 @@ SUBROUTINE setup_wrfem (cdfid, ctmlays)
   CHARACTER(LEN=256)                :: fl2
   CHARACTER(LEN=256)                :: flg
   CHARACTER(LEN=256)                :: geofile
+  INTEGER                           :: icloud_cu
   INTEGER                           :: id_data
   INTEGER                           :: idtsec
   LOGICAL                           :: ifgeo
@@ -248,7 +291,7 @@ SUBROUTINE setup_wrfem (cdfid, ctmlays)
     & /, 1x, '*** SUBROUTINE: ', a, &
     & /, 1x, '***   ONLY FOUND ONE FILE WITH ONE TIME PERIOD', &
     & /, 1x, '***   SETTING OUTPUT FREQUENCY TO 1 MINUTE', &
-    & /, 1x, 70('*'))"
+    & /, 1x, 70('*'))" 
 
   CHARACTER(LEN=256), PARAMETER :: f9550 = "(/, 1x, 70('*'), &
     & /, 1x, '*** SUBROUTINE: ', a, &
@@ -318,21 +361,19 @@ SUBROUTINE setup_wrfem (cdfid, ctmlays)
 ! If layer structure was not defined in user namelist, use WRF layers.
 !-------------------------------------------------------------------------------
 
-  IF ( needlayers ) THEN
-    nlays = met_nz
-    CALL get_var_1d_real_cdf (cdfid, 'ZNW', ctmlays(1:nlays+1), 1, rcode)
-    IF ( rcode /= nf90_noerr ) THEN
-      WRITE (*,f9400) TRIM(pname), 'ZNW', TRIM(nf90_strerror(rcode))
-      CALL graceful_stop (pname)
-    ENDIF
+  nlays = met_nz
+  CALL get_var_1d_real_cdf (cdfid, 'ZNW', ctmlays(1:nlays+1), 1, rcode)
+  IF ( rcode /= nf90_noerr ) THEN
+    WRITE (*,f9400) TRIM(pname), 'ZNW', TRIM(nf90_strerror(rcode))
+    CALL graceful_stop (pname)
   ENDIF
 
 !-------------------------------------------------------------------------------
 ! Extract domain attributes.
 !-------------------------------------------------------------------------------
 
-  rcode = nf90_get_att (cdfid, nf90_global, 'TITLE', wrfversion)
-  IF ( rcode /= nf90_noerr ) THEN
+   rcode = nf90_get_att (cdfid, nf90_global, 'TITLE', wrfversion)
+   IF ( rcode /= nf90_noerr ) THEN
     WRITE (*,f9400) TRIM(pname), 'TITLE', TRIM(nf90_strerror(rcode))
     CALL graceful_stop (pname)
   ENDIF
@@ -457,11 +498,11 @@ SUBROUTINE setup_wrfem (cdfid, ctmlays)
                        met_xxctr, met_yyctr)
     
     CASE DEFAULT
-      met_p_bet_d  = badval3                  ! missing
-      met_p_alp_d  = badval3                  ! missing
-      met_p_gam_d  = badval3                  ! missing
-      met_cone_fac = badval3                  ! missing
-      met_ref_lat  = badval3                  ! missing
+      met_p_bet_d  = fillreal                 ! missing
+      met_p_alp_d  = fillreal                 ! missing
+      met_p_gam_d  = fillreal                 ! missing
+      met_cone_fac = fillreal                 ! missing
+      met_ref_lat  = fillreal                 ! missing
   
   END SELECT
 
@@ -484,27 +525,87 @@ SUBROUTINE setup_wrfem (cdfid, ctmlays)
   rcode = nf90_inq_dimid (cdfid, 'soil_layers_stag', dimid)
   IF ( rcode /= nf90_noerr ) THEN
     WRITE (*,f9400) TRIM(pname), 'ID for soil_layers_stag',  &
-                   TRIM(nf90_strerror(rcode))
+                    TRIM(nf90_strerror(rcode))
     CALL graceful_stop (pname)
   ENDIF
   rcode = nf90_inquire_dimension (cdfid, dimid, len=met_ns)
   IF ( rcode /= nf90_noerr ) THEN
     WRITE (*,f9400) TRIM(pname), 'value for soil_layers_stag',  &
-                   TRIM(nf90_strerror(rcode))
+                    TRIM(nf90_strerror(rcode))
     CALL graceful_stop (pname)
   ENDIF
+
+  ! Determine if NOAH Mosaic was run and created the correct output fields.
+  ! Note that this code is temporarily modified later in this subroutine to
+  ! toggle IFMOSAIC to FALSE if the fractional land use arrays are also not
+  ! available.  That change is temporary until a subroutine is added to
+  ! reconstruct the fractional land use rank if it is missing.
+
+  rcode = nf90_inq_dimid (cdfid, 'mosaic', dimid)
+  IF ( rcode /= nf90_noerr ) THEN
+    ifmosaic = .FALSE.
+  ELSE
+    rcode = nf90_inq_varid (cdfid, 'TSK_MOSAIC', rcode)
+    IF ( rcode /= nf90_noerr ) THEN
+      ifmosaic = .FALSE.
+    ELSE
+      rcode = nf90_inq_varid (cdfid, 'ZNT_MOSAIC', rcode)
+      IF ( rcode /= nf90_noerr ) THEN
+        ifmosaic = .FALSE.
+      ELSE
+        rcode = nf90_inq_varid (cdfid, 'LAI_MOSAIC', rcode)
+        IF ( rcode /= nf90_noerr ) THEN
+          ifmosaic = .FALSE.
+        ELSE
+          rcode = nf90_inq_varid (cdfid, 'RS_MOSAIC', rcode)
+          IF ( rcode /= nf90_noerr ) THEN
+            ifmosaic = .FALSE.
+          ELSE
+            ifmosaic = .TRUE.
+            rcode = nf90_inquire_dimension (cdfid, dimid, len=nummosaic)
+            IF ( rcode /= nf90_noerr ) THEN
+              WRITE (*,f9400) TRIM(pname), 'value for mosaic',  &
+                              TRIM(nf90_strerror(rcode))
+              CALL graceful_stop (pname)
+            ENDIF
+          ENDIF
+        ENDIF
+      ENDIF
+    ENDIF
+  ENDIF
+
 
   ! NUM_LAND_CAT was added in WRFv3.1 to define number of land use categories.
   ! "land_cat_stag" was added in WRFv2.2 to define fractional land use.
   ! Older WRF runs do not include this dimension and they are restricted
   ! to 24-category USGS land cover.
 
-  IF ( wrfversion(18:22) >= "V3.1" ) then
+  IF ( wrfversion(18:22) >= "V3.1" ) THEN  ! WRFv3.1 or later
+
     rcode = nf90_get_att (cdfid, nf90_global, 'NUM_LAND_CAT', nummetlu)
     IF ( rcode /= nf90_noerr ) THEN
       WRITE (*,f9400) TRIM(pname), 'NUM_LAND_CAT', TRIM(nf90_strerror(rcode))
       CALL graceful_stop (pname)
     ENDIF
+
+    rcode = nf90_get_att (cdfid, nf90_global, 'ISICE', met_lu_ice)
+    IF ( rcode /= nf90_noerr ) THEN
+      WRITE (*,f9400) TRIM(pname), 'ISICE', TRIM(nf90_strerror(rcode))
+      CALL graceful_stop (pname)
+    ENDIF
+
+    rcode = nf90_get_att (cdfid, nf90_global, 'ISLAKE', met_lu_lake)
+    IF ( rcode /= nf90_noerr ) THEN
+      WRITE (*,f9400) TRIM(pname), 'ISLAKE', TRIM(nf90_strerror(rcode))
+      CALL graceful_stop (pname)
+    ENDIF
+
+    rcode = nf90_get_att (cdfid, nf90_global, 'ISURBAN', met_lu_urban)
+    IF ( rcode /= nf90_noerr ) THEN
+      WRITE (*,f9400) TRIM(pname), 'ISURBAN', TRIM(nf90_strerror(rcode))
+      CALL graceful_stop (pname)
+    ENDIF
+
   ELSE
     rcode = nf90_inq_dimid (cdfid, 'land_cat_stag', dimid)
     IF ( rcode /= nf90_noerr ) THEN  ! only exists with fractional land use
@@ -516,17 +617,45 @@ SUBROUTINE setup_wrfem (cdfid, ctmlays)
           ELSE
             nummetlu = 24
           ENDIF
+          met_lu_water = 16
+          met_lu_ice   = 24
+          met_lu_urban =  1
+          met_lu_lake  = -1
         CASE ( "OLD" )  ! old MM5 13-category system
-          nummetlu = 13
+          nummetlu     = 13
+          met_lu_water =  7
+          met_lu_ice   = 11
+          met_lu_urban =  1
+          met_lu_lake  = -1
         CASE ( "SiB" )  ! SiB 16-category system
-          nummetlu = 16
+          nummetlu     = 16
+          met_lu_water = 15
+          met_lu_ice   = 16
+          met_lu_urban = -1
+          met_lu_lake  = -1
         CASE ( "MOD" )  ! Modified IGBP MODIS NOAH 33-category system
-          nummetlu = 33
+          nummetlu     = 33
+          met_lu_water = 17
+          met_lu_ice   = 15
+          met_lu_urban = 13
+          IF ( wrfversion(18:22) >= "V3.8" ) THEN  ! WRFv3.8 or later
+            met_lu_lake = 21
+          ELSE
+            met_lu_lake = -1
+          ENDIF
         CASE ( "NLC" )  ! NLCD/MODIS combined system
           IF ( met_lu_src(4:6) == "D40") THEN
-            nummetlu = 40
+            nummetlu     = 40
+            met_lu_water = 17
+            met_lu_ice   = 15
+            met_lu_urban = 13
+            met_lu_lake  = -1
           ELSE
-            nummetlu = 50
+            nummetlu     = 50
+            met_lu_water =  1
+            met_lu_ice   =  2
+            met_lu_urban =  3
+            met_lu_lake  = -1
           ENDIF
         CASE DEFAULT
           WRITE (*,f9100) TRIM(pname), met_lu_src(1:3)
@@ -585,6 +714,7 @@ SUBROUTINE setup_wrfem (cdfid, ctmlays)
     CALL graceful_stop (pname)
   ENDIF
 
+
   ! Determine if an urban model was used.
 
   IF ( wrfversion(18:21) >= "V3.1" ) THEN
@@ -628,6 +758,13 @@ SUBROUTINE setup_wrfem (cdfid, ctmlays)
     DEALLOCATE ( dum2d )
 
   ENDIF
+
+  IF ( met_urban_phys >= 1 ) THEN
+    ifrcurb = .TRUE.
+  ELSE
+    ifrcurb = .FALSE.
+  ENDIF
+
 
   ! Determine if shallow convection was used.
 
@@ -678,7 +815,13 @@ SUBROUTINE setup_wrfem (cdfid, ctmlays)
       met_pcp_incr = 0
     ENDIF
   ELSE
-    met_pcp_incr = NINT(rval)
+    rcode =         nf90_inq_varid (cdfid, 'PREC_ACC_C',  rcode)
+    rcode = rcode + nf90_inq_varid (cdfid, 'PREC_ACC_NC', rcode)
+    IF ( rcode /= nf90_noerr ) THEN
+      met_pcp_incr = 0
+    ELSE
+      met_pcp_incr = NINT(rval)
+    ENDIF
   ENDIF
 
   IF ( met_pcp_incr > 0 ) THEN
@@ -688,7 +831,23 @@ SUBROUTINE setup_wrfem (cdfid, ctmlays)
     ENDIF
   ENDIF
 
-  print*,'+++ met_pcp_incr = ', met_pcp_incr
+
+  ! Determine if radiative feedbacks accompany the convective parameterization
+  ! scheme.
+
+  rcode = nf90_get_att (cdfid, nf90_global, 'ICLOUD_CU', ival)
+  IF ( rcode == nf90_noerr ) THEN  ! new enough version of WRF
+    SELECT CASE ( ival )
+      CASE ( 0 )
+        ifcuradfdbk = .FALSE.
+      CASE ( 1:2 )  ! 1=Grell, 2=KF or MSKF
+        ifcuradfdbk = .TRUE.
+      CASE DEFAULT
+        ifcuradfdbk = .FALSE.
+    END SELECT
+  ELSE
+    ifcuradfdbk = .FALSE.
+  ENDIF
 
 !-------------------------------------------------------------------------------
 ! Extract WRF start date and time information.
@@ -821,7 +980,7 @@ SUBROUTINE setup_wrfem (cdfid, ctmlays)
   met_p00   = 100000.0 ! base state sea-level pressure [Pa]
   met_ts0   =    290.0 ! base state sea-level temperature [K]
   met_tlp   =     50.0 ! base state lapse rate d(T)/d(ln P) from 1000 to 300 mb
-  met_tiso  = badval3  ! base state stratospheric isothermal T [K]  ! not used
+  met_tiso  = fillreal ! base state stratospheric isothermal T [K]  ! not used
 
 !-------------------------------------------------------------------------------
 ! Determine WRF release.
@@ -915,7 +1074,7 @@ SUBROUTINE setup_wrfem (cdfid, ctmlays)
       CALL graceful_stop (pname)
     ENDIF
 
-    IF ( met_fdda_sfan == 1 ) THEN
+    IF ( met_fdda_sfan == 1 .OR. met_fdda_sfan == 2 ) THEN
 
       rcode = nf90_get_att (cdfid, nf90_global, 'GUV_SFC', met_fdda_gvsfc)
       IF ( rcode /= nf90_noerr ) THEN
@@ -1003,17 +1162,17 @@ SUBROUTINE setup_wrfem (cdfid, ctmlays)
 
   rcode = nf90_inq_varid (cdfid, 'LANDUSEF', varid)
   IF ( rcode == nf90_noerr ) THEN
-    iflufrc    = .TRUE.  ! fractional land use is available
-    ifluwrfout = .TRUE.  ! fractional land use is located in WRF history file
+    iflufrc    = .TRUE.   ! fractional land use is available
+    ifluwrfout = .TRUE.   ! fractional land use is located in WRF history file
   ELSE
     ifluwrfout = .FALSE.  ! fractional land use is not available in WRF history
-    geofile = TRIM( file_ter )
+    geofile = TRIM( file_geo )
     INQUIRE ( FILE=geofile, EXIST=ifgeo )
     IF ( .NOT. ifgeo ) THEN
       WRITE (*,f9800) TRIM(pname)
       iflufrc = .FALSE.
     ELSE
-      flg = file_ter
+      flg = file_geo
       rcode = nf90_open (flg, nf90_nowrite, cdfidg)
       IF ( rcode /= nf90_noerr ) THEN
         WRITE (*,f9600) TRIM(pname), TRIM(flg)
@@ -1032,6 +1191,29 @@ SUBROUTINE setup_wrfem (cdfid, ctmlays)
         CALL graceful_stop (pname)
       ENDIF
     ENDIF
+  ENDIF
+
+  ! For now, require LANDUSEF2 and MOSAIC_CAT_INDEX to process NOAH Mosaic.
+  ! IFMOSAIC is toggled to FALSE here if either field is missing.
+  ! Can add a subroutine later to reconstruct those fields from LANDUSEF if
+  ! LANDUSEF2 and/or MOSAIC_CAT_INDEX is missing.
+
+  IF ( ifmosaic ) THEN
+    rcode = nf90_inq_varid (cdfid, 'LANDUSEF2', varid)
+    IF ( rcode == nf90_noerr ) THEN
+      rcode = nf90_inq_varid (cdfid, 'MOSAIC_CAT_INDEX', varid)
+      IF ( rcode == nf90_noerr ) THEN
+        iflu2wrfout = .TRUE.   ! lookup for LANDUSEF2 is in WRF history
+      ELSE
+        iflu2wrfout = .FALSE.
+        ifmosaic    = .FALSE.
+      ENDIF
+    ELSE
+      iflu2wrfout = .FALSE.  ! frac land use 2 is not available in WRF history
+      ifmosaic    = .FALSE.
+    ENDIF
+  ELSE
+    iflu2wrfout = .FALSE.
   ENDIF
 
 !-------------------------------------------------------------------------------
@@ -1111,6 +1293,25 @@ SUBROUTINE setup_wrfem (cdfid, ctmlays)
     ifmol = .FALSE. ! (inverse) Monin-Obukhov length is not in the file
   ENDIF
 
+  IF ( met_soil_lsm == 7 ) THEN  ! PX was used in WRF
+    ifmolpx = .TRUE.
+    rcode = nf90_inq_varid (cdfid, 'LAI_PX', varid)  ! there are 7 variables
+    rcode = rcode + nf90_inq_varid (cdfid, 'WWLT_PX', varid)
+    rcode = rcode + nf90_inq_varid (cdfid, 'WFC_PX', varid)
+    rcode = rcode + nf90_inq_varid (cdfid, 'WSAT_PX', varid)
+    rcode = rcode + nf90_inq_varid (cdfid, 'CSAND_PX', varid)
+    rcode = rcode + nf90_inq_varid (cdfid, 'FMSAND_PX', varid)
+    rcode = rcode + nf90_inq_varid (cdfid, 'CLAY_PX', varid)
+    IF ( rcode == nf90_noerr ) THEN
+      ifpxwrf41 = .TRUE.  !  all 7 variables are available
+    ELSE
+      ifpxwrf41 = .FALSE.
+    ENDIF
+  ELSE
+    ifmolpx   = .FALSE.
+    ifpxwrf41 = .FALSE.
+  ENDIF
+
   rcode = nf90_inq_varid (cdfid, 'RA', varid)
   IF ( rcode == nf90_noerr ) THEN
     ifra = .TRUE.  ! aerodynamic resistance is in the file
@@ -1179,6 +1380,20 @@ SUBROUTINE setup_wrfem (cdfid, ctmlays)
     ifznt = .FALSE. ! roughness length is not in the file
   ENDIF
 
+  IF ( met_cumulus == 1 .AND. ifcuradfdbk ) THEN  ! KF-Rad was used in WRF
+    rcode = nf90_inq_varid (cdfid, 'QC_CU', varid)  ! there are 4 variables
+    rcode = rcode + nf90_inq_varid (cdfid, 'QI_CU', varid)
+    rcode = rcode + nf90_inq_varid (cdfid, 'CLDFRA_DP', varid)
+    rcode = rcode + nf90_inq_varid (cdfid, 'CLDFRA_SH', varid)
+    IF ( rcode == nf90_noerr ) THEN
+      ifkfradextras = .TRUE.  !  all 4 variables are available
+    ELSE
+      ifkfradextras = .FALSE.
+    ENDIF
+  ELSE
+    ifkfradextras = .FALSE.
+  ENDIF
+
 !-------------------------------------------------------------------------------
 ! Determine the number of 3D cloud moisture species.  Assume that cloud water
 ! mixing ratio and rain water mixing ratio will occur together.  Also assume
@@ -1234,6 +1449,49 @@ SUBROUTINE setup_wrfem (cdfid, ctmlays)
   IF ( nqspecies == 3 ) THEN  ! not set up for QG without QI and QS
     WRITE (*,f9300) TRIM(pname)
     CALL graceful_stop (pname)
+  ENDIF
+
+!-------------------------------------------------------------------------------
+! Determine whether 3D resolved cloud fraction is part of WRF output.  If
+! Kain-Fritsch scheme with radiative feedbacks to subgrid clouds is used (new
+! in WRFv3.6) or if MSKF is used (new in WRFv3.7) in WRF, then the 3D cloud
+! fraction includes both resolved and subgrid clouds.
+!-------------------------------------------------------------------------------
+
+  rcode = nf90_inq_varid (cdfid, 'CLDFRA', varid)
+  IF ( rcode == nf90_noerr ) THEN
+    IF ( TRIM(met_release) >= 'V3.6' ) THEN
+      rcode = nf90_get_att (cdfid, nf90_global, 'ICLOUD_CU', icloud_cu)
+      IF ( rcode == nf90_noerr ) THEN
+        IF ( ( ( met_cumulus ==  1 ) .AND. ( icloud_cu == 2 ) ) .OR. &
+               ( met_cumulus == 11 ) ) THEN
+          ifcld3d = .FALSE.  ! 3D resolved cloud fraction is not in the file
+        ELSE
+          ifcld3d = .TRUE.  ! 3D resolved cloud fraction is in the file
+        ENDIF
+      ELSE
+        ifcld3d = .TRUE.  ! 3D resolved cloud fraction is in the file
+      ENDIF
+    ELSE
+      ifcld3d = .TRUE.  ! 3D resolved cloud fraction is in the file
+    ENDIF
+  ELSE
+    ifcld3d = .FALSE. ! 3D cloud fraction is not if the file
+  ENDIF
+
+!-------------------------------------------------------------------------------
+! Determine if the hybrid vertical coordinate has been used in WRF.  It is
+! available as of WRFv3.9.
+!-------------------------------------------------------------------------------
+
+  IF ( TRIM(met_release) >= "V3.9") THEN
+    rcode = nf90_get_att (cdfid, nf90_global, 'HYBRID_OPT', met_hybrid)
+    IF ( rcode /= nf90_noerr ) THEN
+      WRITE (*,f9400) TRIM(pname), 'HYBRID_OPT', TRIM(nf90_strerror(rcode))
+      CALL graceful_stop (pname)
+    ENDIF
+  ELSE
+    met_hybrid = -1
   ENDIF
 
 END SUBROUTINE setup_wrfem

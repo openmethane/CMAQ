@@ -59,14 +59,19 @@ MODULE metinfo
 !           21 Aug 2012  Added MET_PCP_INCR to accommodate WRFv3.2 option to
 !                        output incremental (rather than accumulated)
 !                        precipitation.  (T. Otte)
+!           26 Nov 2014  Added variables for land use indices associated with
+!                        ice, lake, and urban (MET_LU_ICE, MET_LU_LAKE, and
+!                        MET_LU_URBAN).  (T. Spero)
+!           22 Jun 2017  Added MET_HYBRID.  (T. Spero)
+!           14 Sep 2018  Removed support for MM5v3 input.  (T. Spero)
 !-------------------------------------------------------------------------------
 
   IMPLICIT NONE
 
   ! Input data format.
 
-  INTEGER           :: met_model       ! 1=MM5, 2=WRF
-  INTEGER           :: met_iversion    ! MM5: 3=v3; WRF: 2=EM/ARW
+  INTEGER           :: met_model       ! 2=WRF (removed option: 1=MM5)
+  INTEGER           :: met_iversion    ! 2=WRF-ARW
   CHARACTER(LEN=8)  :: met_release     ! release version
 
   ! Grid information.
@@ -113,7 +118,11 @@ MODULE metinfo
 
   INTEGER           :: met_cumulus     ! cumulus parameterization scheme
   INTEGER           :: met_expl_moist  ! explicit moist physics scheme
-  INTEGER           :: met_lu_water    ! water category in land use
+  INTEGER           :: met_hybrid      ! hybrid vertical coordinate in met?
+  INTEGER           :: met_lu_ice      ! ice index in land use
+  INTEGER           :: met_lu_lake     ! lake index in land use
+  INTEGER           :: met_lu_urban    ! urban index in land use
+  INTEGER           :: met_lu_water    ! water index in land use
   CHARACTER(LEN=19) :: met_lu_src      ! source of land use categorization
   INTEGER           :: met_lw_rad      ! longwave radiation scheme
   INTEGER           :: met_pbl         ! PBL scheme

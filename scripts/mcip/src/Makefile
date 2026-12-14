@@ -20,38 +20,41 @@
 .SUFFIXES: .o .f90 .F90
 
 MODEL = mcip.exe
-#NETCDF = /usr/local/netcdf
-#IOAPI_ROOT = /usr/local/ioapi
-#PVM = /usr/local/pvm3
 
 #...Portland Group Fortran
-#FC     = pgf90
-#FFLAGS = -g -O0 -Ktrap=unf -Ktrap=denorm -Ktrap=inv -Ktrap=ovf -Ktrap=divz  \
-#         -Ktrap=fp -pc 32 -tp k8-32 -Mbounds -Mchkfpstk -Mchkptr -Kieee     \
-#         -Minform,inform -Mfree -byteswapio -I/share/linux9.0/netcdf-3.6.0/include \
-#         -I$(IOAPI_ROOT)/ioapi
-#FFLAGS = -O4 -fastsse -pc 32 -Mfree -byteswapio -I$(NETCDF)/include \
-#        -I$(IOAPI_ROOT)/Linux2_x86_64pg116
-#LIBS   = -L$(IOAPI_ROOT)/Linux2_x86_64pg116 -lioapi \
-#	 -L$(NETCDF)/lib -lnetcdf #-lnetcdff \
-#        -L$(PVM)/lib -lpvm3
+###FC     = /usr/local/apps/nvidia/Linux_x86_64/22.11/compilers/bin/nvfortran
+###NETCDF = /usr/local/apps/netcdf-4.9.2/nvhpc-22.11
+###IOAPI_ROOT = /usr/local/apps/ioapi-3.2/nvhpc-22.11
+###FFLAGS = -g -O0 -Ktrap=unf -Ktrap=ovf -Ktrap=divz -Ktrap=inv -Ktrap=fp  \
+###         -Ktrap=inexact -pc 32 -Mbounds -Mchkptr -Kieee  \
+###         -Minform,inform -Mfree -byteswapio -I$(NETCDF)/include  \
+###         -I$(IOAPI_ROOT)/Linux2_x86_64pg
+###FFLAGS = -O4 -fastsse -pc 32 -Mfree -byteswapio -I$(NETCDF)/include \
+###         -I$(IOAPI_ROOT)/Linux2_x86_64pg
+###LIBS   = -L$(IOAPI_ROOT)/Linux2_x86_64pg -lioapi \
+###	 -L$(NETCDF)/lib -lnetcdff -lnetcdf
 
 #...gfortran
-#FC	= gfortran
-#FFLAGS	= -O3 -I$(NETCDF)/include -I$(IOAPI_ROOT)/Linux2_x86_64_gfort442
-#LIBS    = -L$(IOAPI_ROOT)/Linux2_x86_64_gfort442 -lioapi \
-#          -L$(NETCDF)/lib -lnetcdf #-lnetcdff 
-#         -L$(PVM)/lib -lpvm3
+###FC	= gfortran
+###NETCDF = /usr/local/apps/netcdf-4.9.2/gcc-8.5
+###IOAPI_ROOT = /usr/local/apps/ioapi-3.2/gcc-8.5
+###FFLAGS	= -O3 -I$(NETCDF)/include -I$(IOAPI_ROOT)/Linux2_x86_64
+###FFLAGS	= -g -O0  \
+###          -ffpe-trap='invalid','zero','overflow','underflow'  \
+###          -I$(NETCDF)/include -I$(IOAPI_ROOT)/Linux2_x86_64
+###LIBS    = -L$(IOAPI_ROOT)/Linux2_x86_64 -lioapi  \
+###          -L$(NETCDF)/lib -lnetcdff -lnetcdf
 
 #...Intel Fortran
-#FC      = ifort
-#FFLAGS  = -g -O0 -check all -C -traceback -FR -I$(NETCDF)/include  \
-#          -I$(IOAPI_ROOT)/Linux2_x86_64
-#FFLAGS  = -FR -O3 -traceback -I$(NETCDF)/include -I$(IOAPI_ROOT)/Linux2_x86_64
-#LIBS    = -L$(IOAPI_ROOT)/Linux2_x86_64 -lioapi \
-#          -L$(NETCDF)/lib -lnetcdf -lnetcdff \
-#	   -L$(PVM)/lib -lpvm3 \
-#	   -limf
+FC      = ifort
+NETCDF = /usr/local/apps/netcdf-4.9.2/intel-21.4
+IOAPI_ROOT = /usr/local/apps/ioapi-3.2/intel-21.4
+###FFLAGS  = -g -O0 -check all -C -traceback -FR -I$(NETCDF)/include  \
+###          -I$(IOAPI_ROOT)/Linux2_x86_64ifort
+FFLAGS  = -O3 -traceback -FR -I$(NETCDF)/include  \
+	  -I$(IOAPI_ROOT)/Linux2_x86_64ifort
+LIBS    = -L$(IOAPI_ROOT)/lib -lioapi \
+	  -L$(NETCDF)/lib -lnetcdff -lnetcdf
 
 DEFS   = 
 
@@ -60,20 +63,17 @@ MODULES =\
  const_mod.o \
  const_pbl_mod.o \
  coord_mod.o \
+ ctmvars_mod.o \
  date_time_mod.o \
  date_pack_mod.o \
  files_mod.o \
- groutcom_mod.o \
- luvars_mod.o \
+ lucats_mod.o \
  mcipparm_mod.o \
- mcoutcom_mod.o \
- mdoutcom_mod.o \
  metinfo_mod.o \
  metvars_mod.o \
+ netcdf_io_mod.o \
  vgrd_mod.o \
- wrf_netcdf_mod.o \
- xvars_mod.o \
- sat2mcip_mod.o
+ xvars_mod.o
  
 OBJS =\
  mcip.o \
@@ -85,22 +85,27 @@ OBJS =\
  chkwpshdr.o \
  chkwrfhdr.o \
  close_files.o \
- collapx.o \
  comheader.o \
- cori.o \
+ comheader_lufrac.o \
+ comheader_mos.o \
+ comheader_soi.o \
+ ctmout.o \
+ ctmproc.o \
  dealloc_ctm.o \
  dealloc_met.o \
  dealloc_x.o \
+ detangle_soil_px.o \
  e_aerk.o \
  dynflds.o \
- getgist.o \
  getluse.o \
  getmet.o \
  getpblht.o \
+ getpsih.o \
  getsdt.o \
- getversion.o \
  graceful_stop.o \
  gridout.o \
+ gridproc.o \
+ init_ctm.o \
  init_io.o \
  init_met.o \
  init_x.o \
@@ -115,29 +120,28 @@ OBJS =\
  mapfac_lam.o \
  mapfac_merc.o \
  mapfac_ps.o \
- metcro.o \
- metdot.o \
  metgrid2ctm.o \
  metvars2ctm.o \
- mm5v3opts.o \
+ outclog.o \
+ outcm3io.o \
+ outglog.o \
+ outgm3io.o \
+ outncf.o \
+ outncfbdy.o \
+ outncfglobal.o \
  pblsup.o \
  ptemp.o \
  pvs.o \
  qsat.o \
- rdmm5v3.o \
  rdwrfem.o \
  readnml.o \
- readter.o \
- refstate.o \
  resistcalc.o \
  setgriddefs.o \
  setup.o \
- setup_mm5v3.o \
  setup_wrfem.o \
  sfclayer.o \
  statflds.o \
  vertarys.o \
- vertnhy.o \
  vertnhy_wrf.o \
  vstamp.o \
  vtemp.o \
